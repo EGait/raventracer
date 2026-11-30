@@ -1,15 +1,20 @@
 /**
- * Validates supabase/seed/labels.csv and upserts it into the `labels` table.
+ * Validates every supabase/seed/labels*.csv and upserts them into the `labels` table.
+ * Generated files (labels-okx.csv, ...) load first; hand-curated labels.csv loads last and wins.
  *
  *   npm run labels:check   validate only (no database needed)
  *   npm run labels:seed    validate, then upsert with the service role key from .env.local
  *
  * Rules (SPEC "Labels and reason codes"): never invent addresses; every row needs a source_url.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 
-const FILE = "supabase/seed/labels.csv";
+const DIR = "supabase/seed";
+const FILES = readdirSync(DIR)
+  .filter((f) => /^labels.*\.csv$/.test(f))
+  .sort((a, b) => (a === "labels.csv" ? 1 : b === "labels.csv" ? -1 : a.localeCompare(b)))
+  .map((f) => `${DIR}/${f}`);
 const LABEL_TYPES = ["exchange", "bridge", "mixer", "drainer", "phishing", "protocol"] as const;
 const REASON_FOR_TYPE: Record<string, string[]> = {
   exchange: ["EX01"],
@@ -50,36 +55,46 @@ function parseCsv(text: string): string[][] {
   return rows;
 }
 
-const [header, ...data] = parseCsv(readFileSync(FILE, "utf8"));
+type Row = { address: string; label_type: string; name: string; reason_code: string; source_url: string };
 const expected = ["address", "label_type", "name", "reason_code", "source_url"];
-if (header?.join(",") !== expected.join(",")) {
-  console.error(`Header must be: ${expected.join(",")}`);
-  process.exit(1);
-}
-
 const errors: string[] = [];
-const seen = new Set<string>();
-const rows = data.map((cells, i) => {
-  const line = i + 2;
-  const [address, label_type, name, reason_code, source_url] = cells;
-  if (cells.length !== 5) errors.push(`row ${line}: expected 5 columns, got ${cells.length}`);
-  if (!BASE58.test(address ?? "")) errors.push(`row ${line}: invalid Solana address "${address}"`);
-  if (seen.has(address)) errors.push(`row ${line}: duplicate address ${address}`);
-  seen.add(address);
-  if (!LABEL_TYPES.includes(label_type as (typeof LABEL_TYPES)[number]))
-    errors.push(`row ${line}: label_type must be one of ${LABEL_TYPES.join("|")}`);
-  else if (!REASON_FOR_TYPE[label_type].includes(reason_code))
-    errors.push(`row ${line}: reason_code ${reason_code} doesn't fit label_type ${label_type}`);
-  if (!name) errors.push(`row ${line}: name is required`);
-  if (!/^https:\/\/\S+$/.test(source_url ?? "")) errors.push(`row ${line}: source_url must be an https URL`);
-  return { address, label_type, name, reason_code, source_url };
-});
+const byAddress = new Map<string, Row>();
+let overridden = 0;
+
+for (const file of FILES) {
+  const [header, ...data] = parseCsv(readFileSync(file, "utf8"));
+  if (header?.join(",") !== expected.join(",")) {
+    errors.push(`${file}: header must be ${expected.join(",")}`);
+    continue;
+  }
+  const seen = new Set<string>();
+  let count = 0;
+  data.forEach((cells, i) => {
+    const at = `${file} row ${i + 1}`;
+    const [address, label_type, name, reason_code, source_url] = cells;
+    if (cells.length !== 5) errors.push(`${at}: expected 5 columns, got ${cells.length}`);
+    if (!BASE58.test(address ?? "")) errors.push(`${at}: invalid Solana address "${address}"`);
+    if (seen.has(address)) errors.push(`${at}: duplicate address ${address}`);
+    seen.add(address);
+    if (!LABEL_TYPES.includes(label_type as (typeof LABEL_TYPES)[number]))
+      errors.push(`${at}: label_type must be one of ${LABEL_TYPES.join("|")}`);
+    else if (!REASON_FOR_TYPE[label_type].includes(reason_code))
+      errors.push(`${at}: reason_code ${reason_code} doesn't fit label_type ${label_type}`);
+    if (!name) errors.push(`${at}: name is required`);
+    if (!/^https:\/\/\S+$/.test(source_url ?? "")) errors.push(`${at}: source_url must be an https URL`);
+    if (byAddress.has(address)) overridden++;
+    byAddress.set(address, { address, label_type, name, reason_code, source_url });
+    count++;
+  });
+  console.log(`${file}: ${count} row(s)`);
+}
 
 if (errors.length) {
-  console.error(`${FILE}: ${errors.length} problem(s)\n  ${errors.join("\n  ")}`);
+  console.error(`${errors.length} problem(s)\n  ${errors.slice(0, 50).join("\n  ")}`);
   process.exit(1);
 }
-console.log(`${FILE}: ${rows.length} valid label(s)`);
+const rows = [...byAddress.values()];
+console.log(`${rows.length} valid label(s)${overridden ? `, ${overridden} overridden by labels.csv` : ""}`);
 
 if (process.argv.includes("--write")) {
   // Accept the REST endpoint (…/rest/v1/) if that was pasted instead of the project URL.
@@ -96,10 +111,13 @@ if (process.argv.includes("--write")) {
     process.exit(0);
   }
   const db = createClient(url, key, { auth: { persistSession: false } });
-  const { error } = await db.from("labels").upsert(rows, { onConflict: "address" });
-  if (error) {
-    console.error("Upsert failed:", error.message);
-    process.exit(1);
+  const BATCH = 1000;
+  for (let i = 0; i < rows.length; i += BATCH) {
+    const { error } = await db.from("labels").upsert(rows.slice(i, i + BATCH), { onConflict: "address" });
+    if (error) {
+      console.error(`Upsert failed at rows ${i}-${i + BATCH}:`, error.message);
+      process.exit(1);
+    }
   }
   console.log(`Upserted ${rows.length} label(s).`);
 }

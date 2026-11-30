@@ -41,3 +41,6 @@ yarn-error.log*
 next-env.d.ts
 
 !.env.example
+
+# raw downloaded label sources (filtered rows go in supabase/seed/labels.csv)
+/data/

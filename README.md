@@ -45,6 +45,13 @@ CI runs the same three on every push to `main` and every PR.
 - **labels**: `address`, `label_type` (`exchange | bridge | mixer | drainer | phishing | protocol`), `name`, `reason_code`, `source_url` (required), `created_at`. Hand-curated. No row without a source.
 - **watchlist**: `address`, `status` (`pending | approved | rejected`), `reason_codes[]`, `evidence_urls[]`, `notes`, `submitted_by`, `created_at`, `approved_at`. Only `approved` rows are public.
 
+### Loading labels
+
+- `supabase/seed/labels.csv`: hand-curated rows. Every row needs an https `source_url`. Never invent addresses.
+- `supabase/seed/labels-okx.csv`: generated from OKX's published wallet list. Each Solana address signed "I am an OKX address" and the ed25519 signature is verified before it's included. To refresh it, download the newest `por_csv_*.zip` linked from https://www.okx.com/en-us/proof-of-reserves/download, unzip it under `data/okx/` (gitignored), then run:
+  `node scripts/import-okx-labels.mts data/okx/extracted/<file>.csv <zip url>`
+- `npm run labels:check` validates every `labels*.csv`; `npm run labels:seed` loads them into Supabase (hand-curated `labels.csv` wins on conflicts).
+
 Reason codes: `DR01` funds direct from a confirmed victim · `DR02` within 2 hops of a confirmed drainer · `DR03` community report with evidence · `DR04` phishing contract or signature pattern · `EX01` exchange · `BR01` bridge · `MX01` mixer.
 
 ---

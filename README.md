@@ -1,4 +1,4 @@
-<p align="center"><img src="public/logo.svg" alt="Ravenmark Security" width="360"></p>
+<p align="center"><img src="public/ravenmark-lockup-dark.svg" alt="Ravenmark Security" width="420"></p>
 
 # Ravenmark Security
 

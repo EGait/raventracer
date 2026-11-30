@@ -15,8 +15,8 @@ export const TRACE_CONFIG = {
   concurrency: 3,
   /** Minimum gap between Helius requests (free plan allows only a few per second). */
   heliusMinIntervalMs: 400,
-  /** Stop starting new wallet fetches after this long, so the request finishes under Vercel's 60s limit. */
-  timeBudgetMs: 45_000,
+  /** Hard deadline for all Helius calls, leaving headroom under Vercel's 60s function limit. */
+  timeBudgetMs: 40_000,
   /** Cache Helius responses this long. */
   cacheTtlSeconds: 600,
   /** Dust thresholds: transfers below these are not followed. */

@@ -5,7 +5,7 @@ export const STOP_TEXT: Record<StopReason, string> = {
   hop_limit: "Hop limit reached",
   no_outflows: "Funds still here",
   busy_wallet: "High-activity wallet (likely a service), not followed",
-  wallet_cap: "Not followed (trace size cap)",
+  wallet_cap: "Not followed (trace size or time limit)",
   fetch_failed: "Couldn't fetch history (rate limit), rerun later",
 };
 

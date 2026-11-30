@@ -1,5 +1,5 @@
 import "server-only";
-import { getTransactionsSince, type HeliusTx } from "@/lib/helius";
+import { DeadlineError, getTransactionsSince, type HeliusTx } from "@/lib/helius";
 import { lookupLabels, TERMINAL_LABELS } from "@/lib/labels";
 import { isStable, SOL_MINT } from "@/lib/tokens";
 import { TRACE_CONFIG } from "./config";
@@ -76,7 +76,8 @@ export async function runTrace(victim: string, since?: number): Promise<TraceRes
   const start = since ?? Math.floor(Date.now() / 1000) - cfg.defaultLookbackDays * 86400;
 
   const startedAt = Date.now();
-  const overBudget = () => Date.now() - startedAt > cfg.timeBudgetMs;
+  const deadline = startedAt + cfg.timeBudgetMs;
+  const overBudget = () => Date.now() >= deadline;
   const nodes = new Map<string, TraceNode>();
   const edges: TraceEdge[] = [];
   /** earliest time traced funds reached each wallet; only later outflows are followed */
@@ -117,11 +118,13 @@ export async function runTrace(victim: string, since?: number): Promise<TraceRes
           addr,
           firstInflow.get(addr)!,
           addr === victim ? cfg.maxPagesVictim : cfg.maxPagesPerWallet,
+          deadline,
         );
         return { addr, txs, full, ok: true as const, skipped: false };
       } catch (err) {
         // The victim is the whole point of the trace; anyone else can degrade gracefully.
         if (addr === victim) throw err;
+        if (err instanceof DeadlineError) return { addr, txs: [], full: false, ok: false as const, skipped: true };
         console.error("helius fetch failed", addr, err);
         return { addr, txs: [], full: false, ok: false as const, skipped: false };
       }

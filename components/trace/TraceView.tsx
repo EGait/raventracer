@@ -30,9 +30,20 @@ export function TraceView({ wallet, since }: { wallet: string; since?: string })
     if (since) qs.set("since", since);
     fetch(`/api/trace?${qs}`, { signal: ctrl.signal })
       .then(async (r) => {
-        const body = await r.json();
+        // The platform can answer with a plain-text error page (e.g. a timeout), so don't assume JSON.
+        const text = await r.text();
+        let body: { error?: string } & Partial<TraceResult>;
+        try {
+          body = JSON.parse(text);
+        } catch {
+          throw new Error(
+            r.status === 504 || /timeout/i.test(text)
+              ? "The trace took too long. Try a later start date, or run it again: finished lookups are cached."
+              : "The server hit an error running this trace. Try again in a minute.",
+          );
+        }
         if (!r.ok) throw new Error(body.error ?? "Trace failed.");
-        setState({ status: "done", trace: body });
+        setState({ status: "done", trace: body as TraceResult });
       })
       .catch((e: Error) => {
         if (e.name !== "AbortError") setState({ status: "error", message: e.message });

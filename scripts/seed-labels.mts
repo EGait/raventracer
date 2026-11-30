@@ -82,7 +82,10 @@ if (errors.length) {
 console.log(`${FILE}: ${rows.length} valid label(s)`);
 
 if (process.argv.includes("--write")) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  // Accept the REST endpoint (…/rest/v1/) if that was pasted instead of the project URL.
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()
+    .replace(/\/rest\/v1\/?$/, "")
+    .replace(/\/+$/, "");
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) {
     console.error("Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env.local");

@@ -20,7 +20,11 @@ export async function cacheGet<T>(key: string): Promise<T | null> {
     .select("response, fetched_at")
     .eq("key", key)
     .maybeSingle();
-  if (error || !data) return null;
+  if (error) {
+    console.error("helius_cache read failed:", error.message);
+    return null;
+  }
+  if (!data) return null;
   if (Date.now() - new Date(data.fetched_at).getTime() > ttlMs) return null;
   return data.response as T;
 }
@@ -30,7 +34,8 @@ export async function cacheSet(key: string, value: unknown): Promise<void> {
     memory.set(key, { at: Date.now(), value });
     return;
   }
-  await supabaseAdmin()
+  const { error } = await supabaseAdmin()
     .from("helius_cache")
     .upsert({ key, response: value, fetched_at: new Date().toISOString() });
+  if (error) console.error("helius_cache write failed:", error.message);
 }

@@ -7,6 +7,7 @@ import { isSolanaAddress } from "@/lib/solana";
 export function TraceForm() {
   const router = useRouter();
   const [wallet, setWallet] = useState("");
+  const [since, setSince] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   function onSubmit(e: React.FormEvent) {
@@ -16,7 +17,7 @@ export function TraceForm() {
       setError("That doesn't look like a Solana wallet address.");
       return;
     }
-    router.push(`/trace/${addr}`);
+    router.push(`/trace/${addr}${since ? `?since=${since}` : ""}`);
   }
 
   return (
@@ -42,6 +43,17 @@ export function TraceForm() {
         </button>
       </div>
       {error && <p className="mt-2 text-sm text-accent">{error}</p>}
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted">
+        <label htmlFor="since">Drain happened on or after</label>
+        <input
+          id="since"
+          type="date"
+          value={since}
+          onChange={(e) => setSince(e.target.value)}
+          className="rounded-md border border-border bg-surface px-2 py-1 text-foreground"
+        />
+        <span>(optional, defaults to the last 7 days)</span>
+      </div>
       <p className="mt-2 text-xs text-muted">Public address only. Never paste a seed phrase or private key anywhere.</p>
     </form>
   );

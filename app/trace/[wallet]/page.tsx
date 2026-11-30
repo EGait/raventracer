@@ -20,7 +20,11 @@ async function TraceContent({ params, searchParams }: Pick<PageProps<"/trace/[wa
       <h1 className="mt-2 flex flex-wrap items-center gap-3 text-2xl font-bold">
         Funds out of <Address address={wallet} chars={6} className="text-xl" />
       </h1>
-      <TraceView wallet={wallet} since={typeof since === "string" ? since : undefined} />
+      <TraceView
+        key={`${wallet}:${since ?? ""}`}
+        wallet={wallet}
+        since={typeof since === "string" ? since : undefined}
+      />
     </>
   );
 }

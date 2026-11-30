@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Address } from "@/components/Address";
+import { SinceControls } from "@/components/SinceControls";
 import { solscanTx } from "@/lib/solana";
 import { formatAmount } from "@/lib/tokens";
 import type { TraceNode, TraceResult } from "@/lib/trace/types";
@@ -58,9 +59,10 @@ export function TraceView({ wallet, since }: { wallet: string; since?: string })
       <div className="mt-10 rounded-lg border border-border bg-surface p-6">
         <p className="font-semibold">No outgoing transfers found since {fmtTime(trace.since)}.</p>
         <p className="mt-1 text-sm text-muted">
-          Try an earlier start time if the drain happened before that. Transfers below the dust threshold and swaps
-          inside the wallet are not counted.
+          If the drain happened before that, search further back. Transfers below the dust threshold and swaps inside
+          the wallet are not counted.
         </p>
+        <SinceControls wallet={trace.victim} />
       </div>
     );
   }
@@ -80,6 +82,10 @@ export function TraceView({ wallet, since }: { wallet: string; since?: string })
           </div>
         ))}
       </section>
+      <details className="text-sm text-muted">
+        <summary className="cursor-pointer hover:text-foreground">Change start date</summary>
+        <SinceControls wallet={trace.victim} />
+      </details>
       {trace.stats.truncated && (
         <p className="text-sm text-warn">
           This trace hit its size or time limit ({trace.config.maxWallets} wallets), so some branches were not followed.

@@ -55,6 +55,9 @@ export type TraceResult = {
     dustSkipped: number;
     swapsSeen: number;
     fetchFailed: number;
+    marketplaceSeen: number;
   };
+  /** Victim's marketplace transactions (sales, listings, bids): shown, never traced. */
+  marketplace: { signature: string; timestamp: number; type: string; source: string; description: string }[];
   config: { maxHops: number; maxWallets: number };
 };

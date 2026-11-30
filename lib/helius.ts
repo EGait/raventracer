@@ -8,6 +8,7 @@ export type HeliusTx = {
   timestamp: number;
   type: string;
   source: string;
+  description?: string;
   transactionError: unknown;
   nativeTransfers?: { fromUserAccount: string; toUserAccount: string; amount: number }[];
   tokenTransfers?: {

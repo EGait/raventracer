@@ -67,6 +67,7 @@ export function TraceView({ wallet, since }: { wallet: string; since?: string })
 
   if (!trace.edges.length) {
     return (
+      <>
       <div className="mt-10 rounded-lg border border-border bg-surface p-6">
         <p className="font-semibold">No outgoing transfers found since {fmtTime(trace.since)}.</p>
         <p className="mt-1 text-sm text-muted">
@@ -75,6 +76,8 @@ export function TraceView({ wallet, since }: { wallet: string; since?: string })
         </p>
         <SinceControls wallet={trace.victim} />
       </div>
+      <MarketplaceSection trace={trace} />
+      </>
     );
   }
 
@@ -193,10 +196,40 @@ export function TraceView({ wallet, since }: { wallet: string; since?: string })
         </ol>
       </section>
 
+      <MarketplaceSection trace={trace} />
+
       <p className="text-xs text-muted">
         Onchain analysis, not legal proof. Wallets are &quot;linked to&quot; the flow by transfers only. Swaps inside a wallet
-        ({trace.stats.swapsSeen}) and {trace.stats.dustSkipped} dust transfers were not followed.
+        ({trace.stats.swapsSeen}), marketplace activity ({trace.stats.marketplaceSeen}) and {trace.stats.dustSkipped} dust
+        transfers were not followed.
       </p>
     </div>
+  );
+}
+
+/** Victim's NFT marketplace activity. Listed for context (a drain can be a lowball sale), never traced. */
+function MarketplaceSection({ trace }: { trace: TraceResult }) {
+  if (!trace.marketplace?.length) return null;
+  const sales = trace.marketplace.filter((m) => m.type === "NFT_SALE");
+  return (
+    <details className="mt-6 rounded-lg border border-border bg-surface p-4 text-sm">
+      <summary className="cursor-pointer font-semibold">
+        Marketplace activity, not traced ({sales.length} sale{sales.length === 1 ? "" : "s"}, {trace.marketplace.length} total)
+      </summary>
+      <p className="mt-2 text-muted">
+        NFT sales, listings and bids go through a marketplace, so the buyer isn&apos;t treated as a destination for stolen
+        funds. If the victim didn&apos;t make these, look for a burst of sales far below floor price.
+      </p>
+      <ol className="mt-3 space-y-1.5">
+        {trace.marketplace.map((m) => (
+          <li key={m.signature} className="flex flex-wrap gap-x-3">
+            <span className="text-muted">{fmtTime(m.timestamp)}</span>
+            <span className="rounded bg-background px-1.5 text-xs text-muted">{m.type.replace("NFT_", "").replaceAll("_", " ").toLowerCase()}</span>
+            <span className="min-w-0 flex-1 break-words">{m.description || `${m.source} ${m.type}`}</span>
+            <a href={solscanTx(m.signature)} target="_blank" rel="noreferrer" className="text-xs text-muted hover:text-accent">tx ↗</a>
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }

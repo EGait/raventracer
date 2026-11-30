@@ -1,0 +1,185 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Address } from "@/components/Address";
+import { solscanTx } from "@/lib/solana";
+import { formatAmount } from "@/lib/tokens";
+import type { TraceNode, TraceResult } from "@/lib/trace/types";
+import { FlowGraph } from "./FlowGraph";
+import { nodeTone, STOP_TEXT } from "./labels";
+
+type State = { status: "loading" } | { status: "error"; message: string } | { status: "done"; trace: TraceResult };
+
+function fmtTime(ts: number) {
+  return new Date(ts * 1000).toISOString().replace("T", " ").slice(0, 16) + " UTC";
+}
+
+function receivedText(n: TraceNode) {
+  return Object.entries(n.received)
+    .map(([mint, amt]) => formatAmount(amt, mint))
+    .join(", ");
+}
+
+export function TraceView({ wallet, since }: { wallet: string; since?: string }) {
+  const [state, setState] = useState<State>({ status: "loading" });
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    const qs = new URLSearchParams({ wallet });
+    if (since) qs.set("since", since);
+    fetch(`/api/trace?${qs}`, { signal: ctrl.signal })
+      .then(async (r) => {
+        const body = await r.json();
+        if (!r.ok) throw new Error(body.error ?? "Trace failed.");
+        setState({ status: "done", trace: body });
+      })
+      .catch((e: Error) => {
+        if (e.name !== "AbortError") setState({ status: "error", message: e.message });
+      });
+    return () => ctrl.abort();
+  }, [wallet, since]);
+
+  if (state.status === "loading") {
+    return (
+      <div className="mt-10 rounded-lg border border-border bg-surface p-8 text-center text-muted">
+        <p className="animate-pulse">Following the funds… this can take up to a minute for busy wallets.</p>
+      </div>
+    );
+  }
+  if (state.status === "error") {
+    return <div className="mt-10 rounded-lg border border-accent/50 bg-surface p-6 text-accent">{state.message}</div>;
+  }
+
+  const { trace } = state;
+  const exchanges = trace.endpoints.filter((n) => n.label?.labelType === "exchange");
+
+  if (!trace.edges.length) {
+    return (
+      <div className="mt-10 rounded-lg border border-border bg-surface p-6">
+        <p className="font-semibold">No outgoing transfers found since {fmtTime(trace.since)}.</p>
+        <p className="mt-1 text-sm text-muted">
+          Try an earlier start time if the drain happened before that. Transfers below the dust threshold and swaps
+          inside the wallet are not counted.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-8 space-y-10">
+      <section className="grid gap-3 text-sm sm:grid-cols-4">
+        {[
+          ["Transfers traced", trace.edges.length],
+          ["Wallets reached", trace.nodes.length - 1],
+          ["Endpoints", trace.endpoints.length],
+          ["Since", fmtTime(trace.since)],
+        ].map(([k, v]) => (
+          <div key={k} className="rounded-lg border border-border bg-surface p-3">
+            <p className="text-muted">{k}</p>
+            <p className="mt-1 font-semibold">{v}</p>
+          </div>
+        ))}
+      </section>
+      {trace.stats.truncated && (
+        <p className="text-sm text-warn">
+          This trace hit its size or time limit ({trace.config.maxWallets} wallets), so some branches were not followed.
+        </p>
+      )}
+
+      {trace.stats.fetchFailed > 0 && (
+        <p className="text-sm text-warn">
+          {trace.stats.fetchFailed} wallet{trace.stats.fetchFailed > 1 ? "s" : ""} couldn&apos;t be fetched (API rate limit). Rerun in a minute; finished
+          lookups are cached, so the rerun is faster.
+        </p>
+      )}
+
+      {exchanges.length > 0 && (
+        <section className="rounded-lg border border-ok/40 bg-ok/5 p-5">
+          <h2 className="font-semibold text-ok">Next steps: funds reached an exchange</h2>
+          <p className="mt-1 text-sm text-muted">
+            Report each deposit address below to that exchange&apos;s support or security team, with this trace link and
+            the transaction signatures. Exchanges can freeze deposits, but only if they hear about it quickly.
+          </p>
+          <ul className="mt-3 space-y-1 text-sm">
+            {exchanges.map((n) => (
+              <li key={n.address}>
+                <span className="font-semibold">{n.label!.name}</span>: <Address address={n.address} chars={6} /> received{" "}
+                {receivedText(n)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section>
+        <h2 className="text-lg font-semibold">Flow graph</h2>
+        <p className="mb-3 text-sm text-muted">Columns are hops from the victim. Drag to pan, scroll to zoom.</p>
+        <FlowGraph trace={trace} />
+      </section>
+
+      <section>
+        <h2 className="text-lg font-semibold">Where the funds ended up</h2>
+        <div className="mt-3 overflow-x-auto rounded-lg border border-border">
+          <table className="w-full text-sm">
+            <thead className="bg-surface text-left text-muted">
+              <tr>
+                <th className="px-3 py-2 font-medium">Wallet</th>
+                <th className="px-3 py-2 font-medium">Hop</th>
+                <th className="px-3 py-2 font-medium">Label</th>
+                <th className="px-3 py-2 font-medium">Received</th>
+                <th className="px-3 py-2 font-medium">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {trace.endpoints.map((n) => {
+                const tone = nodeTone(n);
+                return (
+                  <tr key={n.address} className="border-t border-border">
+                    <td className="px-3 py-2"><Address address={n.address} /></td>
+                    <td className="px-3 py-2">{n.hop}</td>
+                    <td className="px-3 py-2">
+                      {n.label ? (
+                        <span style={{ color: tone.border }}>
+                          {n.label.origin === "watchlist" ? "Flagged" : n.label.name}{" "}
+                          <span className="text-muted">({n.label.reasonCodes.join(", ")})</span>
+                        </span>
+                      ) : (
+                        <span className="text-muted">Unlabeled</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2">{receivedText(n)}</td>
+                    <td className="px-3 py-2 text-muted">{STOP_TEXT[n.stop!]}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <h2 className="text-lg font-semibold">Timeline</h2>
+        <ol className="mt-3 space-y-2">
+          {trace.edges.map((e) => (
+            <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+              <span className="text-muted">{fmtTime(e.timestamp)}</span>
+              <span className="rounded bg-background px-1.5 text-xs text-muted">hop {e.hop}</span>
+              <Address address={e.from} />
+              <span className="text-accent">→</span>
+              <Address address={e.to} />
+              <span className="font-semibold">{e.kind === "NFT" ? "NFT" : formatAmount(e.amount, e.mint)}</span>
+              <a href={solscanTx(e.signature)} target="_blank" rel="noreferrer" className="ml-auto text-xs text-muted hover:text-accent">
+                tx ↗
+              </a>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <p className="text-xs text-muted">
+        Onchain analysis, not legal proof. Wallets are &quot;linked to&quot; the flow by transfers only. Swaps inside a wallet
+        ({trace.stats.swapsSeen}) and {trace.stats.dustSkipped} dust transfers were not followed.
+      </p>
+    </div>
+  );
+}

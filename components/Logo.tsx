@@ -1,16 +1,13 @@
 import Image from "next/image";
 
-/** Shield + raven mark (public/ravenmark-mark-dark.svg is for dark backgrounds). */
-export function RavenMark({ className, size = 28 }: { className?: string; size?: number }) {
+/** Shield + raven mark. Swaps to the dark-headed variant in light mode. */
+export function RavenMark({ size = 28 }: { size?: number }) {
+  const width = Math.round(size * (92 / 96));
   return (
-    <Image
-      src="/ravenmark-mark-dark.svg"
-      alt=""
-      width={Math.round(size * (92 / 96))}
-      height={size}
-      className={className}
-      priority
-    />
+    <>
+      <Image src="/ravenmark-mark-dark.svg" alt="" width={width} height={size} className="light:hidden" priority />
+      <Image src="/ravenmark-mark-light.svg" alt="" width={width} height={size} className="hidden light:block" priority />
+    </>
   );
 }
 

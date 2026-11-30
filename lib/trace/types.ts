@@ -1,0 +1,60 @@
+export type LabelType = "exchange" | "bridge" | "mixer" | "drainer" | "phishing" | "protocol";
+
+export type WalletLabel = {
+  name: string;
+  labelType: LabelType;
+  reasonCodes: string[];
+  sourceUrl?: string;
+  /** "label" = curated labels table, "watchlist" = approved community flag */
+  origin: "label" | "watchlist";
+};
+
+export type TransferKind = "SOL" | "SPL" | "NFT";
+
+export type TraceEdge = {
+  id: string;
+  from: string;
+  to: string;
+  kind: TransferKind;
+  mint: string; // "SOL" for native
+  amount: number; // UI units (SOL, not lamports)
+  timestamp: number; // unix seconds
+  signature: string;
+  hop: number; // 1 = victim -> first receiver
+};
+
+/** Why a branch stopped. */
+export type StopReason =
+  | "labeled" // hit exchange / bridge / mixer
+  | "hop_limit"
+  | "no_outflows" // funds still sitting there (as far as we can see)
+  | "busy_wallet" // so much activity it's probably a service; not followed
+  | "wallet_cap" // trace hit maxWallets
+  | "fetch_failed"; // Helius kept erroring for this wallet
+
+export type TraceNode = {
+  address: string;
+  hop: number;
+  label?: WalletLabel;
+  isVictim?: boolean;
+  stop?: StopReason;
+  /** total received from traced flow, per mint */
+  received: Record<string, number>;
+};
+
+export type TraceResult = {
+  victim: string;
+  since: number;
+  generatedAt: number;
+  nodes: TraceNode[];
+  edges: TraceEdge[];
+  endpoints: TraceNode[];
+  stats: {
+    walletsVisited: number;
+    truncated: boolean;
+    dustSkipped: number;
+    swapsSeen: number;
+    fetchFailed: number;
+  };
+  config: { maxHops: number; maxWallets: number };
+};

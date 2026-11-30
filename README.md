@@ -6,7 +6,7 @@ A Solana stolen-funds tracer and drainer watchlist for NFT communities and small
 
 Ravens remember faces and hold grudges. Ravenmark never forgets a drainer wallet.
 
-Live: https://ravenmarksecurity.com · Spec: [SPEC.md](SPEC.md)
+Live: https://ravenmark.vercel.app (custom domain ravenmarksecurity.com coming) · Spec: [SPEC.md](SPEC.md)
 
 ## Stack
 

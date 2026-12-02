@@ -10,6 +10,17 @@ export type HeliusTx = {
   source: string;
   description?: string;
   transactionError: unknown;
+  fee?: number;
+  feePayer?: string;
+  accountData?: {
+    account: string;
+    nativeBalanceChange: number;
+    tokenBalanceChanges: {
+      userAccount: string;
+      mint: string;
+      rawTokenAmount: { tokenAmount: string; decimals: number };
+    }[];
+  }[];
   nativeTransfers?: { fromUserAccount: string; toUserAccount: string; amount: number }[];
   tokenTransfers?: {
     fromUserAccount: string;
@@ -110,6 +121,67 @@ export async function getTransactionsSince(
   }
 
   const result = { txs, full };
+  await cacheSet(key, result);
+  return result;
+}
+
+/** A fungible token balance from Helius DAS. */
+export type TokenBalance = { mint: string; amount: number; symbol?: string; name?: string; image?: string };
+
+/** SOL balance (lamports) and fungible token balances for `owner`, plus a count of NFTs held. */
+export async function getWalletBalances(
+  owner: string,
+): Promise<{ lamports: number; tokens: TokenBalance[]; nftCount: number }> {
+  const key = `assets:v1:${owner}`;
+  const cached = await cacheGet<{ lamports: number; tokens: TokenBalance[]; nftCount: number }>(key);
+  if (cached) return cached;
+
+  const res = await fetch(`https://mainnet.helius-rpc.com/?api-key=${apiKey()}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: "ravenmark",
+      method: "getAssetsByOwner",
+      params: { ownerAddress: owner, page: 1, limit: 1000, options: { showFungible: true, showNativeBalance: true } },
+    }),
+  });
+  if (!res.ok) throw new Error(`Helius ${res.status} for balances of ${owner}`);
+  const body = (await res.json()) as {
+    error?: { message: string };
+    result?: {
+      nativeBalance?: { lamports: number };
+      items: {
+        id: string;
+        interface: string;
+        token_info?: { balance?: number; decimals?: number; symbol?: string };
+        content?: { metadata?: { name?: string; symbol?: string }; links?: { image?: string } };
+      }[];
+    };
+  };
+  if (!body.result) throw new Error(`Helius balances: ${body.error?.message ?? "no result"}`);
+
+  const tokens: TokenBalance[] = [];
+  let nftCount = 0;
+  for (const it of body.result.items) {
+    const ti = it.token_info;
+    const fungible = (it.interface === "FungibleToken" || it.interface === "FungibleAsset") && ti && (ti.decimals ?? 0) > 0;
+    if (!fungible) {
+      nftCount++;
+      continue;
+    }
+    if (!ti.balance) continue;
+    tokens.push({
+      mint: it.id,
+      amount: ti.balance / 10 ** (ti.decimals ?? 0),
+      symbol: it.content?.metadata?.symbol || ti.symbol,
+      name: it.content?.metadata?.name,
+      image: it.content?.links?.image,
+    });
+  }
+  const result = { lamports: body.result.nativeBalance?.lamports ?? 0, tokens, nftCount };
   await cacheSet(key, result);
   return result;
 }

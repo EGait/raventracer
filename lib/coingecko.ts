@@ -2,14 +2,18 @@ import "server-only";
 import { cacheGet, cacheSet } from "@/lib/cache";
 
 /**
- * CoinGecko API client. Set COINGECKO_API_KEY, and COINGECKO_PLAN=pro for a paid
- * (Analyst/Lite/Pro) key; anything else is treated as a free Demo key.
+ * CoinGecko API client. Set COINGECKO_API_KEY. COINGECKO_PLAN=pro or =demo forces the plan;
+ * left empty, the client starts on the Demo API and switches to Pro the first time CoinGecko
+ * answers that the key is a paid one (error_code 10010).
  * Keys stay server-side: this module never reaches the browser.
  */
+let detectedPro = false;
+
 function config() {
   const key = process.env.COINGECKO_API_KEY;
   if (!key) throw new Error("COINGECKO_API_KEY is not set");
-  const pro = process.env.COINGECKO_PLAN === "pro";
+  const plan = process.env.COINGECKO_PLAN?.trim().toLowerCase();
+  const pro = plan === "pro" || (plan !== "demo" && detectedPro);
   return {
     base: pro ? "https://pro-api.coingecko.com/api/v3" : "https://api.coingecko.com/api/v3",
     header: pro ? "x-cg-pro-api-key" : "x-cg-demo-api-key",
@@ -25,8 +29,8 @@ async function cg<T>(path: string, cacheKey: string): Promise<T> {
   const cached = await cacheGet<T>(cacheKey);
   if (cached) return cached;
 
-  const { base, header, key } = config();
   for (let attempt = 0; attempt < 3; attempt++) {
+    const { base, header, key } = config();
     const res = await fetch(`${base}${path}`, {
       headers: { [header]: key, accept: "application/json" },
       cache: "no-store",
@@ -36,6 +40,14 @@ async function cg<T>(path: string, cacheKey: string): Promise<T> {
       const body = (await res.json()) as T;
       await cacheSet(cacheKey, body);
       return body;
+    }
+    // A paid key sent to the Demo API is refused with error_code 10010: switch to Pro and retry.
+    if (res.status === 400 && !detectedPro && !process.env.COINGECKO_PLAN?.trim()) {
+      const body = (await res.json().catch(() => null)) as { error_code?: number } | null;
+      if (body?.error_code === 10010) {
+        detectedPro = true;
+        continue;
+      }
     }
     if (res.status === 429 || res.status >= 500) {
       await sleep(800 * 2 ** attempt);

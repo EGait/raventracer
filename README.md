@@ -93,8 +93,8 @@ Apply the schema by running `supabase/migrations/0001_init.sql` in the Supabase 
 |---|---|
 | `HELIUS_API_KEY` | Balances, transaction history, webhook registration |
 | `HELIUS_WEBHOOK_SECRET` | Verifying `/api/helius-webhook` calls |
-| `COINGECKO_API_KEY` | Prices and token data. A free Demo key works. |
-| `COINGECKO_PLAN` | `pro` for a paid key (Analyst/Lite/Pro); leave empty for a Demo key |
+| `COINGECKO_API_KEY` | Prices and token data. Demo and paid keys both work; the plan is detected automatically. |
+| `COINGECKO_PLAN` | Optional. `pro` or `demo` to skip auto-detection. |
 | `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public reads |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-side writes and the response cache |
 | `ADMIN_PASSWORD` | `/admin` (planned) |

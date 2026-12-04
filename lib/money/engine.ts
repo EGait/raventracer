@@ -126,13 +126,16 @@ export async function runMoney(wallet: string, days: number): Promise<MoneyResul
     const i = info.get(t.mint);
     const stable = isStable(t.mint);
     const price = stable ? 1 : (i?.priceUsd ?? null);
+    // A token CoinGecko knows but with near-zero pool liquidity is junk, even when it has no price.
     const status: Holding["status"] = stable
       ? "ok"
-      : !i || price == null
+      : !i
         ? "unknown"
         : (i.liquidityUsd ?? 0) < MONEY_CONFIG.minLiquidityUsd
           ? "illiquid"
-          : "ok";
+          : price == null
+            ? "unknown"
+            : "ok";
     const n = name(t.mint);
     return {
       mint: t.mint,

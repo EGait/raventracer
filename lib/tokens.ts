@@ -23,5 +23,8 @@ export function isStable(mint: string): boolean {
 
 export function formatAmount(amount: number, mint: string): string {
   const digits = mint === SOL_MINT || mint === "So11111111111111111111111111111111111111112" ? 4 : isStable(mint) ? 2 : 4;
+  // Dust would round to "0", which reads as "nothing was sent".
+  const smallest = 10 ** -digits;
+  if (amount > 0 && amount < smallest) return `<${smallest.toFixed(digits)} ${tokenSymbol(mint)}`;
   return `${amount.toLocaleString("en-US", { maximumFractionDigits: digits })} ${tokenSymbol(mint)}`;
 }

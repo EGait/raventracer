@@ -65,6 +65,10 @@ function Report({ data }: { data: MoneyResult }) {
   const { holdings, spending } = data;
   const top = [...spending.byCategory].sort((a, b) => b.usd - a.usd)[0];
   const topToken = spending.tokens[0];
+  // Sale proceeds from tokens bought in this period, so a trader's round trips don't read as pure spending.
+  const soldBack = spending.tokens.reduce((s, t) => s + t.soldUsd, 0);
+  const otherIn = Math.max(0, spending.inUsd - soldBack);
+  const realAssets = holdings.tokens.filter((t) => t.status === "ok").length + 1; // + SOL
 
   return (
     <div className="mt-8 space-y-10">
@@ -74,15 +78,14 @@ function Report({ data }: { data: MoneyResult }) {
           <p className="text-sm text-muted">Your wallet is worth</p>
           <p className="mt-1 text-5xl font-bold tracking-tight">{usd(holdings.totalUsd, { compact: true })}</p>
           <p className="mt-2 text-sm text-muted">
-            {holdings.tokens.filter((t) => t.status === "ok").length + 1} assets with a real market
-            {holdings.nftCount ? `, plus ${holdings.nftCount} NFTs` : ""}.
+            {realAssets} {realAssets === 1 ? "asset" : "assets"} with a real market
+            {holdings.nftCount ? `, plus ${holdings.nftCount} ${holdings.nftCount === 1 ? "NFT" : "NFTs"}` : ""}.
           </p>
         </div>
         <div className="rounded-lg border border-border bg-surface p-6">
           <p className="text-sm text-muted">You spent in the last {data.days} days</p>
           <p className="mt-1 text-5xl font-bold tracking-tight">{usd(spending.totalUsd, { compact: true })}</p>
           <p className="mt-2 text-sm text-muted">
-            {spending.inUsd > 0 && <>{usd(spending.inUsd, { compact: true })} came in. </>}
             {top && spending.totalUsd > 0 && (
               <>
                 Most of it went to <strong className="text-foreground">{catLabel(top.id).toLowerCase()}</strong> (
@@ -96,6 +99,14 @@ function Report({ data }: { data: MoneyResult }) {
                 )}
               </>
             )}
+            {soldBack >= 1 && (
+              <>
+                {" "}
+                <strong className="text-foreground">{usd(soldBack, { compact: true })}</strong> of it came back when you
+                sold those tokens.
+              </>
+            )}
+            {otherIn >= 1 && <> {usd(otherIn, { compact: true })} {soldBack >= 1 ? "more " : ""}came in.</>}
           </p>
         </div>
       </section>
@@ -280,7 +291,7 @@ function WhereItIs({ data }: { data: MoneyResult }) {
     mint: "SOL",
     symbol: "SOL",
     name: "Solana",
-    image: null,
+    image: "https://assets.coingecko.com/coins/images/4128/small/solana.png",
     amount: holdings.sol.amount,
     priceUsd: holdings.sol.priceUsd,
     valueUsd: holdings.sol.valueUsd,

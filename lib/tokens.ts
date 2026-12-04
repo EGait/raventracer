@@ -12,6 +12,11 @@ export function tokenSymbol(mint: string): string {
   return KNOWN_MINTS[mint]?.symbol ?? `${mint.slice(0, 4)}…`;
 }
 
+/** Our own symbol for a well-known mint, which wins over CoinGecko's (wrapped SOL reads "SOL" there). */
+export function knownSymbol(mint: string): string | undefined {
+  return KNOWN_MINTS[mint]?.symbol;
+}
+
 export function isStable(mint: string): boolean {
   return KNOWN_MINTS[mint]?.stable === true;
 }

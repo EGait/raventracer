@@ -2,7 +2,7 @@ import "server-only";
 import { getSolanaTokens, getSolHourlyPrices, getSolPrice, priceAt, type TokenInfo } from "@/lib/coingecko";
 import { getTransactionsSince, getWalletBalances, type HeliusTx } from "@/lib/helius";
 import { lookupLabels } from "@/lib/labels";
-import { isStable, SOL_MINT, tokenSymbol } from "@/lib/tokens";
+import { isStable, knownSymbol, SOL_MINT, tokenSymbol } from "@/lib/tokens";
 import { MONEY_CONFIG } from "./config";
 import {
   CATEGORIES,
@@ -106,7 +106,7 @@ export async function runMoney(wallet: string, days: number): Promise<MoneyResul
     if (mint === SOL_MINT) return { symbol: "SOL", name: "Solana", image: null };
     const i = info.get(mint);
     const h = heldMints.get(mint);
-    const sym = i?.symbol || h?.symbol || tokenSymbol(mint);
+    const sym = knownSymbol(mint) || i?.symbol || h?.symbol || tokenSymbol(mint);
     return { symbol: sym, name: i?.name || h?.name || sym, image: i?.imageUrl ?? null };
   };
 

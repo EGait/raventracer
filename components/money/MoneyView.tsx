@@ -332,7 +332,7 @@ function Recipients({ data }: { data: MoneyResult }) {
   const r = data.spending.recipients;
   if (!r.length) return null;
   return (
-    <Section title="Who you sent the most to" sub="Wallets that received transfers from you. Don't recognize one?">
+    <Section title="Who you sent the most to" sub="Wallets that received transfers from you. A wallet with no name tag is one we can't identify, which includes most exchange deposit addresses.">
       <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
         {r.map((x) => (
           <li key={x.address} className="flex flex-wrap items-center justify-between gap-3 p-4">

@@ -139,6 +139,10 @@ export function TraceView({ wallet, since }: { wallet: string; since?: string })
 
       <section>
         <h2 className="text-lg font-semibold">Where the funds ended up</h2>
+        <p className="mt-1 text-sm text-muted">
+          &quot;Unlabeled&quot; means we can&apos;t identify the wallet, not that it&apos;s safe. It may be an exchange deposit
+          address we don&apos;t know about yet: open it in a block explorer to check before ruling it out.
+        </p>
         <div className="mt-3 overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="bg-surface text-left text-muted">

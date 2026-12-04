@@ -1,16 +1,83 @@
-<p align="center"><img src="public/ravenmark-lockup-dark.svg" alt="Ravenmark Security" width="420"></p>
+<p align="center"><img src="public/ravenmark-lockup-dark.svg" alt="Ravenmark" width="420"></p>
 
-# Ravenmark Security
+# Ravenmark
 
-A Solana stolen-funds tracer and drainer watchlist for NFT communities and small projects without a security team. Paste a drained wallet. Ravenmark traces where the funds went, labels the endpoints, and produces a public incident report you can post in Discord. Confirmed drainer wallets go on a shared watchlist that alerts other communities.
+See where your Solana money goes. Paste any wallet (or connect yours) and Ravenmark shows what it's worth, what you spent the most on, who you paid, and which of your tokens are junk you can't actually sell. In plain English, no spreadsheets.
 
-Ravens remember faces and hold grudges. Ravenmark never forgets a drainer wallet.
+If money left that you didn't send, the same site traces where the stolen funds went and which exchange they reached, so you know who to report it to.
 
-Live: https://ravenmark.vercel.app (custom domain ravenmarksecurity.com coming) · Spec: [SPEC.md](SPEC.md)
+Ravens remember faces. Ravenmark remembers where every coin went.
+
+Live: https://ravenmark.vercel.app · Spec: [SPEC.md](SPEC.md)
+
+<!-- Screenshots: add 2-4 images to docs/ (money page summary, spending breakdown, holdings, a trace) and link them here. -->
+
+## Hackathon entry: "Where's my money" (built from 1 Dec 2026)
+
+Ravenmark started on 30 Nov 2026 as a stolen-funds tracer. Everything below was built from 1 Dec 2026 for the CoinGecko "Long Tail: Consumer Apps with CoinGecko Data" track:
+
+- **`/money/[wallet]`**: a spending and holdings page for any Solana wallet, over the last 7, 30 or 90 days.
+  - **What it's worth.** Every SOL and token balance, valued in USD with CoinGecko prices and 24h change.
+  - **Junk tokens called out.** Tokens whose pools hold under $5,000 of liquidity can't realistically be sold, so they're flagged and left out of the total instead of inflating it. Airdropped spam lands here.
+  - **Where the money went.** Every outgoing transaction is valued at the SOL price at the hour it happened and sorted into plain buckets: buying tokens, NFTs, exchanges, staking & DeFi, apps, network fees, and wallets we don't recognize. For token buys it shows what you bought, and whether you still hold it or sold it.
+  - **Who you paid, your biggest payments, and a day-by-day chart.**
+  - **Connect wallet** (Phantom, Solflare, Backpack) to fill in your own address. Read-only: Ravenmark never asks you to sign anything.
+- The home page now leads with spending; the tracer is the second tool.
+- The site was renamed from "Ravenmark Security" to "Ravenmark" to cover both.
+
+Code: `lib/coingecko.ts`, `lib/money/*`, `components/money/*`, `app/api/money/route.ts`, `app/money/[wallet]/page.tsx`.
+
+## How the CoinGecko API is used
+
+All calls are server-side (`lib/coingecko.ts`); the key never reaches the browser. Responses are cached, and rate-limited calls retry with backoff.
+
+| Endpoint | Used for |
+|---|---|
+| `/onchain/networks/solana/tokens/multi/{addresses}` | Name, symbol, logo, USD price and total pool liquidity (`total_reserve_in_usd`) for a batch of token mints per call (30 on a Demo key, 50 on a paid key). Liquidity is what separates real holdings from unsellable spam. |
+| `/onchain/simple/networks/solana/token_price/{addresses}` | 24h price change for each held token. |
+| `/simple/price?ids=solana` | Current SOL price and 24h change. |
+| `/coins/solana/market_chart` | Hourly SOL/USD history, so a payment made last Tuesday is valued at last Tuesday's price, not today's. |
+
+The onchain endpoints cover long-tail Solana tokens that have no CoinGecko listing yet, which is most of what a typical wallet holds. A token CoinGecko doesn't know is shown as "no price data" rather than guessed at. Every money page carries a "Data provided by CoinGecko" attribution linking to the API.
+
+## How Solana is used
+
+Wallet data comes straight from Solana mainnet through Helius (`lib/helius.ts`):
+
+- **Balances:** the DAS `getAssetsByOwner` RPC method returns the SOL balance, every fungible token, and an NFT count.
+- **History:** the Enhanced Transactions API returns parsed transactions (up to 800 for the money page) with token transfers, native transfers, fees, and the program that handled each one (Jupiter, Raydium, Magic Eden, Marinade and so on). Ravenmark uses that `source` field and the net balance change per transaction to decide each bucket.
+- **Exchanges:** recipients are checked against a table of exchange addresses, each with a published source (see [Labels](#labels)).
+- **Connect wallet:** uses the wallet's injected provider only to read the public key.
+
+## Tracing stolen funds
+
+Paste a drained wallet at `/trace/[wallet]`. Ravenmark follows outgoing funds up to four hops, stops at exchanges, bridges and mixers, and lists every endpoint with the transaction signatures, so a victim can report deposit addresses to the exchange while there's still time to freeze them. NFT marketplace activity is ignored so trades don't look like theft.
+
+Planned, not built yet: saved public incident reports, and a shared drainer watchlist with admin review (see SPEC.md).
+
+## Labels
+
+Labels are the weakest part of any on-chain tool, so Ravenmark is strict about them: **no label without a public source, and no invented addresses.** A wallet we can't identify is shown as unrecognized, never guessed.
+
+What's loaded today:
+
+- **OKX: 16,050 addresses**, from OKX's own proof-of-reserves file. Each Solana address signed "I am an OKX address" and Ravenmark verifies every ed25519 signature before importing it.
+- Hand-curated `labels.csv`: empty for now.
+
+Known gap: most exchanges don't publish their Solana wallets, and every customer gets a unique deposit address that no public list covers. So money sent to Coinbase, Binance and others usually shows up as "wallets we don't recognize", and the UI says so.
+
+### Loading labels
+
+- `supabase/seed/labels.csv`: hand-curated rows. Every row needs an https `source_url`. Never invent addresses.
+- `supabase/seed/labels-okx.csv`: generated from OKX's published wallet list. To refresh it, download the newest `por_csv_*.zip` linked from https://www.okx.com/en-us/proof-of-reserves/download, unzip it under `data/okx/` (gitignored), then run:
+  `node scripts/import-okx-labels.mts data/okx/extracted/<file>.csv <zip url>`
+- `npm run labels:check` validates every `labels*.csv`; `npm run labels:seed` loads them into Supabase (hand-curated `labels.csv` wins on conflicts).
+
+Reason codes: `DR01` funds direct from a confirmed victim · `DR02` within 2 hops of a confirmed drainer · `DR03` community report with evidence · `DR04` phishing contract or signature pattern · `EX01` exchange · `BR01` bridge · `MX01` mixer.
 
 ## Stack
 
-Next.js (App Router) + TypeScript + Tailwind · Supabase (Postgres) · Helius · Discord webhooks · Vercel
+Next.js (App Router) + TypeScript + Tailwind · CoinGecko API · Helius · Supabase (Postgres) · Vercel
 
 ## Local setup
 
@@ -24,11 +91,15 @@ Apply the schema by running `supabase/migrations/0001_init.sql` in the Supabase 
 
 | Variable | Used for |
 |---|---|
-| `HELIUS_API_KEY` | Enhanced Transactions API and webhook registration |
+| `HELIUS_API_KEY` | Balances, transaction history, webhook registration |
 | `HELIUS_WEBHOOK_SECRET` | Verifying `/api/helius-webhook` calls |
+| `COINGECKO_API_KEY` | Prices and token data. A free Demo key works. |
+| `COINGECKO_PLAN` | `pro` for a paid key (Analyst/Lite/Pro); leave empty for a Demo key |
 | `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public reads |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-side writes only |
-| `ADMIN_PASSWORD` | `/admin` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-side writes and the response cache |
+| `ADMIN_PASSWORD` | `/admin` (planned) |
+
+Without a CoinGecko key the money page still loads, but shows "Prices are unavailable".
 
 ## Checks
 
@@ -42,18 +113,9 @@ CI runs the same three on every push to `main` and every PR.
 
 `labels` and `watchlist` are read by other apps, so their shape is a contract.
 
-- **labels**: `address`, `label_type` (`exchange | bridge | mixer | drainer | phishing | protocol`), `name`, `reason_code`, `source_url` (required), `created_at`. Hand-curated. No row without a source.
+- **labels**: `address`, `label_type` (`exchange | bridge | mixer | drainer | phishing | protocol`), `name`, `reason_code`, `source_url` (required), `created_at`.
 - **watchlist**: `address`, `status` (`pending | approved | rejected`), `reason_codes[]`, `evidence_urls[]`, `notes`, `submitted_by`, `created_at`, `approved_at`. Only `approved` rows are public.
-
-### Loading labels
-
-- `supabase/seed/labels.csv`: hand-curated rows. Every row needs an https `source_url`. Never invent addresses.
-- `supabase/seed/labels-okx.csv`: generated from OKX's published wallet list. Each Solana address signed "I am an OKX address" and the ed25519 signature is verified before it's included. To refresh it, download the newest `por_csv_*.zip` linked from https://www.okx.com/en-us/proof-of-reserves/download, unzip it under `data/okx/` (gitignored), then run:
-  `node scripts/import-okx-labels.mts data/okx/extracted/<file>.csv <zip url>`
-- `npm run labels:check` validates every `labels*.csv`; `npm run labels:seed` loads them into Supabase (hand-curated `labels.csv` wins on conflicts).
-
-Reason codes: `DR01` funds direct from a confirmed victim · `DR02` within 2 hops of a confirmed drainer · `DR03` community report with evidence · `DR04` phishing contract or signature pattern · `EX01` exchange · `BR01` bridge · `MX01` mixer.
 
 ---
 
-Ravenmark Security is an independent tool. We never ask for seed phrases or private keys, and we never charge to recover funds.
+Ravenmark is an independent tool that only reads public blockchain data. We never ask for seed phrases or private keys, and we never charge to recover funds.

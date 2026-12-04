@@ -9,7 +9,7 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 const description =
-  "Trace stolen funds from a drained Solana wallet, label where they went, and share an incident report with your community.";
+  "See where your Solana money goes: what your wallet is worth, what you spend the most on, and where stolen funds ended up.";
 
 // Vercel sets VERCEL_PROJECT_PRODUCTION_URL to the production domain (custom domain once one is added).
 const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
@@ -18,19 +18,18 @@ const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: { default: "Ravenmark Security", template: "%s · Ravenmark Security" },
+  title: { default: "Ravenmark: see where your Solana money goes", template: "%s · Ravenmark" },
   description,
-  openGraph: { siteName: "Ravenmark Security", title: "Ravenmark Security", description, type: "website" },
-  twitter: { card: "summary_large_image", title: "Ravenmark Security", description },
+  openGraph: { siteName: "Ravenmark", title: "Ravenmark", description, type: "website" },
+  twitter: { card: "summary_large_image", title: "Ravenmark", description },
 };
 
 // Runs before paint: saved choice, else system preference, else dark.
 const themeScript = `try{var t=localStorage.getItem("theme");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="dark"}`;
 
 const nav = [
-  { href: "/#money", label: "My money" },
-  { href: "/watchlist", label: "Watchlist" },
-  { href: "/communities", label: "Communities" },
+  { href: "/#money", label: "Spending" },
+  { href: "/#trace", label: "Trace stolen funds" },
 ];
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -47,7 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <header className="border-b border-border">
           <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
-            <Link href="/" aria-label="Ravenmark Security home">
+            <Link href="/" aria-label="Ravenmark home">
               <Logo />
             </Link>
             <nav className="flex items-center gap-5 text-sm text-muted">
@@ -65,7 +64,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 
         <footer className="border-t border-border">
           <div className="mx-auto max-w-5xl px-4 py-6 text-sm text-muted">
-            Ravenmark Security is an independent tool. We never ask for seed phrases or private keys, and we never
+            Ravenmark is an independent tool. It only reads public blockchain data. We never ask for seed phrases or private keys, and we never
             charge to recover funds.
           </div>
         </footer>

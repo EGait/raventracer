@@ -2,8 +2,16 @@
 export const CATEGORIES = [
   { id: "tokens", label: "Buying tokens", hint: "Swaps where you paid SOL, stablecoins or another token for a token." },
   { id: "nfts", label: "NFTs", hint: "Mints, purchases and bids on NFT marketplaces." },
-  { id: "people", label: "Sent to other wallets", hint: "Transfers to wallets that aren't a known exchange." },
-  { id: "exchanges", label: "Sent to exchanges", hint: "Transfers to a known exchange deposit or hot wallet." },
+  {
+    id: "people",
+    label: "Wallets we don't recognize",
+    hint: "Transfers to wallets we can't name. Exchanges give every customer their own deposit address, so some of these may be your exchange deposits.",
+  },
+  {
+    id: "exchanges",
+    label: "Sent to exchanges",
+    hint: "Transfers to exchange wallets on our verified list. We only add an exchange's addresses when it publishes them itself.",
+  },
   { id: "defi", label: "Staking & DeFi", hint: "Staking, lending and liquidity deposits. This money is parked, not gone." },
   { id: "apps", label: "Apps & other", hint: "Payments to apps and programs we couldn't put in another bucket." },
   { id: "fees", label: "Network fees", hint: "What Solana charged to process your transactions." },

@@ -8,7 +8,9 @@ If money left that you didn't send, the same site traces where the stolen funds 
 
 Ravens remember faces. Raven Tracer remembers where every coin went.
 
-Live: https://raventracer.vercel.app · Spec: [SPEC.md](SPEC.md)
+Live: https://raventracer.vercel.app · Demo video: _link added before submission_ · Spec: [SPEC.md](SPEC.md)
+
+**Try it without a wallet of your own:** the home page has a ready-made example for each tool, or open [a spending page](https://raventracer.vercel.app/money/8WRCJ3FnU2yrxDVhJ8T6a2UpDfCpUXwa6xUaXgDo2YfA?days=30) or [a trace](https://raventracer.vercel.app/trace/J3UHdzqU8q38SjDtFcprcrt9d8Fv8w2NxMbxkc8AAYLG?since=1777334400) directly. Both forms also take `.sol` names.
 
 | Where your money went | Tracing funds out of a wallet |
 |---|---|
@@ -33,7 +35,9 @@ Raven Tracer started on 30 Nov 2026 as a stolen-funds tracer. Everything below w
   - **Token checks.** For each token that moved: CoinGecko's token info (trust score, verified status, category such as "Tokenized Stocks", holder count, top-10 share, honeypot check), plus what the issuer can still do, read from the chain (mint more, freeze, take tokens, pause, transfer hooks and fees), plus RugCheck's danger-level warnings. Shown as warning signs, not verdicts.
   - **Known program list.** 116 Solana programs (DEXes, launchpads, bridges, system programs), each with a source and checked as executable onchain, so a trace names them instead of chasing them as suspects.
   - **"Likely deposit address" hint.** An unknown wallet that passed everything on to one exchange is flagged as that exchange's likely deposit address: the address to put in a freeze request.
-  - **New flow graph.** Readable at any size, a full-screen mode, click a wallet to highlight how the money reached it, a mini-map, and page scrolling that doesn't get trapped by the graph.
+  - **New flow graph.** Shown first on the trace page. Readable at any size, centred, with a full-screen mode (and mini-map there); click a wallet to highlight how the money reached it; lines are coloured only where money reached an exchange, bridge or flagged wallet; page scrolling doesn't get trapped by the graph.
+- **`.sol` names.** Both tools accept a Solana Name Service name (e.g. `toly.sol`) as well as an address.
+- **Example wallets** on the home page, a light theme by default (dark is one click away), and a phone-friendly header.
 - The home page now leads with spending; the tracer is the second tool.
 - The site was renamed from "Ravenmark Security" to "Raven Tracer" to cover both tools.
 
@@ -68,6 +72,7 @@ Wallet data comes straight from Solana mainnet through Helius (`lib/helius.ts`):
 - **Token mints:** `getMultipleAccounts` reads each traced token's mint and freeze authority and its Token-2022 extensions, and DAS `getAssetBatch` gives names and symbols.
 - **Programs:** every ID in `lib/trace/programs.json` is checked to be an executable program on mainnet (`npm run programs:check`).
 - **Connect wallet:** uses the wallet's injected provider only to read the public key.
+- **`.sol` names:** resolved to the owning wallet through the Solana Name Service's public SDK proxy (`lib/sns.ts`), cached for an hour.
 
 ## Tracing stolen funds
 

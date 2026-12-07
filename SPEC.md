@@ -1,8 +1,8 @@
-# Ravenmark Security: Spec v1
+# Raven Tracer: Spec v1 (written as "Ravenmark Security")
 
 Domain: ravenmarksecurity.com
 
-Name story: ravens remember faces and hold grudges against people who wrong them. Ravenmark never forgets a drainer wallet.
+Name story: ravens remember faces and hold grudges against people who wrong them. Raven Tracer never forgets a drainer wallet.
 
 ## What it is
 
@@ -118,7 +118,7 @@ Turn on row level security. Public reads only for `labels`, approved `watchlist`
 - Show wallet addresses and onchain facts only. No real names, socials, or personal info about anyone, even suspected scammers.
 - Wording: "flagged" and "linked to", never "is a criminal."
 - Footer: "Onchain analysis, not legal proof. Dispute a flag here."
-- Site-wide footer: "Ravenmark Security is an independent tool. We never ask for seed phrases or private keys, and we never charge to recover funds." Recovery scammers target victims, so this line has to be on every page.
+- Site-wide footer: "Raven Tracer is an independent tool. We never ask for seed phrases or private keys, and we never charge to recover funds." Recovery scammers target victims, so this line has to be on every page.
 - Add Open Graph tags so the link previews nicely in Discord and X.
 
 ## Build order

@@ -1,4 +1,4 @@
--- Ravenmark Security: initial schema
+-- Raven Tracer: initial schema
 -- Public reads: labels, approved watchlist rows, reports. Everything else is
 -- server-only (service role bypasses RLS). All writes go through server routes.
 --

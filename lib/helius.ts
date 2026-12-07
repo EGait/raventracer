@@ -143,7 +143,7 @@ export async function getWalletBalances(
     signal: AbortSignal.timeout(20_000),
     body: JSON.stringify({
       jsonrpc: "2.0",
-      id: "ravenmark",
+      id: "raventracer",
       method: "getAssetsByOwner",
       params: { ownerAddress: owner, page: 1, limit: 1000, options: { showFungible: true, showNativeBalance: true } },
     }),

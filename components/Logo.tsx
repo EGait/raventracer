@@ -1,12 +1,12 @@
 import Image from "next/image";
 
 /** Shield + raven mark. Swaps to the dark-headed variant in light mode. */
-export function RavenMark({ size = 28 }: { size?: number }) {
+export function RavenIcon({ size = 28 }: { size?: number }) {
   const width = Math.round(size * (92 / 96));
   return (
     <>
-      <Image src="/ravenmark-mark-dark.svg" alt="" width={width} height={size} className="light:hidden" priority />
-      <Image src="/ravenmark-mark-light.svg" alt="" width={width} height={size} className="hidden light:block" priority />
+      <Image src="/raventracer-mark-dark.svg" alt="" width={width} height={size} className="light:hidden" priority />
+      <Image src="/raventracer-mark-light.svg" alt="" width={width} height={size} className="hidden light:block" priority />
     </>
   );
 }
@@ -14,7 +14,7 @@ export function RavenMark({ size = 28 }: { size?: number }) {
 export function Logo({ className }: { className?: string }) {
   return (
     <span className={`inline-flex items-center gap-2 ${className ?? ""}`}>
-      <RavenMark size={30} />
+      <RavenIcon size={30} />
       <span className="font-extrabold tracking-tight">
         Raven Tracer<span className="text-accent">.</span>
       </span>

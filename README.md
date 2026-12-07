@@ -1,4 +1,4 @@
-<p align="center"><img src="public/ravenmark-lockup-dark.svg" alt="Raven Tracer" width="420"></p>
+<p align="center"><img src="public/raventracer-lockup-dark.svg" alt="Raven Tracer" width="420"></p>
 
 # Raven Tracer
 

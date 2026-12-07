@@ -8,7 +8,7 @@ If money left that you didn't send, the same site traces where the stolen funds 
 
 Ravens remember faces. Raven Tracer remembers where every coin went.
 
-Live: https://ravenmark.vercel.app · Spec: [SPEC.md](SPEC.md)
+Live: https://raventracer.vercel.app · Spec: [SPEC.md](SPEC.md)
 
 <!-- Screenshots: add 2-4 images to docs/ (money page summary, spending breakdown, holdings, a trace) and link them here. -->
 

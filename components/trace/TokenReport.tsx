@@ -26,11 +26,18 @@ function cgSummary(c: NonNullable<TokenReport["tokens"][string]["coingecko"]>): 
   return `CoinGecko: ${parts.join(" · ")}`;
 }
 
-type State = { status: "loading" } | { status: "error" } | { status: "done"; report: TokenReport };
+export type TokenReportState =
+  | { status: "none" }
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "done"; report: TokenReport };
 
-/** Loss estimate and token checks. Loaded after the trace, so a slow price source never holds up the graph. */
-export function TokenSection({ trace }: { trace: TraceResult }) {
-  const [state, setState] = useState<State>({ status: "loading" });
+/**
+ * Loads the loss estimate and token checks once per trace. It runs after the trace, so a slow price source never
+ * holds up the graph; the page shows the two halves in different places.
+ */
+export function useTokenReport(trace: TraceResult): TokenReportState {
+  const [state, setState] = useState<TokenReportState>({ status: "loading" });
 
   const request = useMemo(() => {
     const outflows = trace.edges
@@ -59,26 +66,29 @@ export function TokenSection({ trace }: { trace: TraceResult }) {
     return () => ctrl.abort();
   }, [request]);
 
-  if (!request.outflows.length && !request.mints.length) return null;
-  if (state.status === "loading") {
-    return <p className="animate-pulse text-sm text-muted">Pricing the transfers and checking tokens…</p>;
-  }
-  if (state.status === "error") {
-    return <p className="text-sm text-muted">Couldn&apos;t load prices and token checks this time. Reload to try again.</p>;
-  }
+  if (!request.outflows.length && !request.mints.length) return { status: "none" };
+  return state;
+}
 
-  const { loss, tokens } = state.report;
+function Status({ state, what }: { state: TokenReportState; what: string }) {
+  if (state.status === "loading") return <p className="animate-pulse text-sm text-muted">{what}…</p>;
+  if (state.status === "error") {
+    return <p className="text-sm text-muted">Couldn&apos;t load this part this time. Reload to try again.</p>;
+  }
+  return null;
+}
+
+/** "Estimated value sent out": what left the wallet, priced then and now. */
+export function LossSection({ state }: { state: TokenReportState }) {
+  if (state.status !== "done") return <Status state={state} what="Pricing the transfers" />;
+  const { loss } = state.report;
+  if (!loss.items.length) return null;
   const sources = new Set(loss.items.flatMap((x) => [x.atSource, x.nowSource]).filter(Boolean) as PriceSourceName[]);
-  // Flagged tokens first, then tokens CoinGecko knows about, so the useful context is always visible.
-  const shown = Object.values(tokens)
-    .filter((t) => t.flags.length || t.coingecko)
-    .sort((a, b) => b.flags.length - a.flags.length);
-  const checked = Object.values(tokens).filter((t) => t.checked).length;
   const noHistory = loss.items.length > 0 && loss.unpricedAtTheft === loss.items.length;
 
   return (
-    <div className="space-y-10">
-      {loss.items.length > 0 && (
+    <>
+      {(
         <section>
           <h2 className="text-lg font-semibold">Estimated value sent out</h2>
           <p className="mt-1 text-sm text-muted">
@@ -142,6 +152,22 @@ export function TokenSection({ trace }: { trace: TraceResult }) {
         </section>
       )}
 
+    </>
+  );
+}
+
+/** "Token checks": CoinGecko trust data, issuer powers and RugCheck warnings for every token that moved. */
+export function TokenChecks({ state }: { state: TokenReportState }) {
+  if (state.status !== "done") return <Status state={state} what="Checking the tokens" />;
+  const { tokens } = state.report;
+  // Flagged tokens first, then tokens CoinGecko knows about, so the useful context is always visible.
+  const shown = Object.values(tokens)
+    .filter((t) => t.flags.length || t.coingecko)
+    .sort((a, b) => b.flags.length - a.flags.length);
+  const checked = Object.values(tokens).filter((t) => t.checked).length;
+
+  return (
+    <>
       {Object.keys(tokens).length > 0 && (
         <section>
           <h2 className="text-lg font-semibold">Token checks</h2>
@@ -205,6 +231,6 @@ export function TokenSection({ trace }: { trace: TraceResult }) {
           )}
         </section>
       )}
-    </div>
+    </>
   );
 }

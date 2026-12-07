@@ -7,7 +7,7 @@ import { solscanTx } from "@/lib/solana";
 import { formatAmount } from "@/lib/tokens";
 import type { TraceNode, TraceResult } from "@/lib/trace/types";
 import { FlowGraph } from "./FlowGraph";
-import { TokenSection } from "./TokenSection";
+import { LossSection, TokenChecks, useTokenReport } from "./TokenReport";
 import { labelText, nodeTone, STOP_TEXT } from "./labels";
 
 type State = { status: "loading" } | { status: "error"; message: string } | { status: "done"; trace: TraceResult };
@@ -63,7 +63,12 @@ export function TraceView({ wallet, since }: { wallet: string; since?: string })
     return <div className="mt-10 rounded-lg border border-accent/50 bg-surface p-6 text-accent">{state.message}</div>;
   }
 
-  const { trace } = state;
+  return <TraceBody trace={state.trace} />;
+}
+
+/** The finished trace. Graph first; the loss estimate and token checks load in after it. */
+function TraceBody({ trace }: { trace: TraceResult }) {
+  const tokenState = useTokenReport(trace);
   const exchanges = trace.endpoints.filter((n) => n.label?.labelType === "exchange");
   const deposits = trace.nodes.filter((n) => n.hints?.some((h) => h.category === "exchange_deposit"));
 
@@ -85,6 +90,12 @@ export function TraceView({ wallet, since }: { wallet: string; since?: string })
 
   return (
     <div className="mt-8 space-y-10">
+      <section>
+        <h2 className="text-lg font-semibold">Flow graph</h2>
+        <p className="mb-3 text-sm text-muted">Columns are hops from the starting wallet. Click any wallet to highlight how the money reached it.</p>
+        <FlowGraph trace={trace} />
+      </section>
+
       <section className="grid gap-3 text-sm sm:grid-cols-4">
         {[
           ["Transfers traced", trace.edges.length],
@@ -153,13 +164,7 @@ export function TraceView({ wallet, since }: { wallet: string; since?: string })
         </section>
       )}
 
-      <TokenSection trace={trace} />
-
-      <section>
-        <h2 className="text-lg font-semibold">Flow graph</h2>
-        <p className="mb-3 text-sm text-muted">Columns are hops from the starting wallet. Click any wallet to highlight how the money reached it.</p>
-        <FlowGraph trace={trace} />
-      </section>
+      <LossSection state={tokenState} />
 
       <section>
         <h2 className="text-lg font-semibold">Where the funds ended up</h2>
@@ -225,6 +230,8 @@ export function TraceView({ wallet, since }: { wallet: string; since?: string })
           ))}
         </ol>
       </section>
+
+      <TokenChecks state={tokenState} />
 
       <MarketplaceSection trace={trace} />
 

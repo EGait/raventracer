@@ -5,7 +5,7 @@ import type { PriceSourceName } from "@/lib/trace/types";
 
 /**
  * Prices for loss estimates, behind one small interface so sources can be swapped.
- *  - now: Jupiter Price API v3 (free, keyless at 0.5 req/s; JUPITER_API_KEY raises it), CoinGecko fills gaps.
+ *  - now: CoinGecko onchain token prices first; Jupiter Price API v3 (free, keyless) fills any gaps.
  *  - at:  CoinGecko only for now (COINGECKO_API_KEY): the coin's own chart, else its top pool's hourly candles.
  *         When that key goes away, `at` returns null and the page falls back to today's price, labeled as such.
  */
@@ -40,25 +40,17 @@ export async function pricesNow(mints: string[]): Promise<Record<string, { usd: 
   const out: Record<string, { usd: number; source: PriceSourceName }> = {};
   const unique = [...new Set(mints)];
   const want = unique.map(priceMint);
-  const key = `pricenow:v1:${[...new Set(want)].sort().join(",")}`;
+  const key = `pricenow:v2:${[...new Set(want)].sort().join(",")}`;
   const cached = await cacheGet<typeof out>(key, 300);
   if (cached) return cached;
 
-  const jupKey = process.env.JUPITER_API_KEY;
-  const jupBase = jupKey ? "https://api.jup.ag/price/v3" : "https://lite-api.jup.ag/price/v3";
-  const found: Record<string, number> = {};
-  for (let i = 0; i < want.length; i += 50) {
-    const ids = [...new Set(want.slice(i, i + 50))].join(",");
-    const r = await getJson<Record<string, { usdPrice?: number }>>(`${jupBase}?ids=${ids}`, jupKey ? { "x-api-key": jupKey } : {});
-    for (const [m, v] of Object.entries(r ?? {})) if (typeof v?.usdPrice === "number") found[m] = v.usdPrice;
-  }
-
-  const missing = [...new Set(want.filter((m) => found[m] === undefined))];
+  // CoinGecko first (onchain prices for any Solana token), then Jupiter for anything it doesn't price.
   const cg = coingecko();
   const fromCg: Record<string, number> = {};
-  if (cg && missing.length) {
-    for (let i = 0; i < missing.length; i += 30) {
-      const ids = missing.slice(i, i + 30).join(",");
+  const wantUnique = [...new Set(want)];
+  if (cg) {
+    for (let i = 0; i < wantUnique.length; i += 30) {
+      const ids = wantUnique.slice(i, i + 30).join(",");
       const r = await getJson<{ data: { attributes: { token_prices: Record<string, string | null> } } }>(
         `${cg.base}/onchain/simple/networks/solana/token_price/${ids}`,
         cg.headers,
@@ -70,10 +62,20 @@ export async function pricesNow(mints: string[]): Promise<Record<string, { usd: 
     }
   }
 
+  const missing = wantUnique.filter((m) => fromCg[m] === undefined);
+  const jupKey = process.env.JUPITER_API_KEY;
+  const jupBase = jupKey ? "https://api.jup.ag/price/v3" : "https://lite-api.jup.ag/price/v3";
+  const found: Record<string, number> = {};
+  for (let i = 0; i < missing.length; i += 50) {
+    const ids = missing.slice(i, i + 50).join(",");
+    const r = await getJson<Record<string, { usdPrice?: number }>>(`${jupBase}?ids=${ids}`, jupKey ? { "x-api-key": jupKey } : {});
+    for (const [m, v] of Object.entries(r ?? {})) if (typeof v?.usdPrice === "number") found[m] = v.usdPrice;
+  }
+
   for (const m of unique) {
     const pm = priceMint(m);
-    if (found[pm] !== undefined) out[m] = { usd: found[pm], source: "jupiter" };
-    else if (fromCg[pm] !== undefined) out[m] = { usd: fromCg[pm], source: "coingecko" };
+    if (fromCg[pm] !== undefined) out[m] = { usd: fromCg[pm], source: "coingecko" };
+    else if (found[pm] !== undefined) out[m] = { usd: found[pm], source: "jupiter" };
   }
   await cacheSet(key, out);
   return out;

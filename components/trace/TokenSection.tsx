@@ -16,6 +16,16 @@ const SOURCE_NAME: Record<PriceSourceName, string> = {
   pegged: "stablecoins at $1",
 };
 
+/** CoinGecko's view of a token in one plain line, e.g. "CoinGecko: verified · Tokenized Stocks · trust score 68/100". */
+function cgSummary(c: NonNullable<TokenReport["tokens"][string]["coingecko"]>): string {
+  const parts = [c.verified ? "verified" : "not verified"];
+  if (c.categories.length) parts.push(c.categories.slice(0, 2).join(", "));
+  if (c.gtScore != null) parts.push(`trust score ${Math.round(c.gtScore)}/100`);
+  if (c.holders != null) parts.push(`${c.holders.toLocaleString("en-US")} holders`);
+  if (c.top10Pct != null) parts.push(`top 10 hold ${Math.round(c.top10Pct)}%`);
+  return `CoinGecko: ${parts.join(" · ")}`;
+}
+
 type State = { status: "loading" } | { status: "error" } | { status: "done"; report: TokenReport };
 
 /** Loss estimate and token checks. Loaded after the trace, so a slow price source never holds up the graph. */
@@ -59,7 +69,10 @@ export function TokenSection({ trace }: { trace: TraceResult }) {
 
   const { loss, tokens } = state.report;
   const sources = new Set(loss.items.flatMap((x) => [x.atSource, x.nowSource]).filter(Boolean) as PriceSourceName[]);
-  const flagged = Object.values(tokens).filter((t) => t.flags.length);
+  // Flagged tokens first, then tokens CoinGecko knows about, so the useful context is always visible.
+  const shown = Object.values(tokens)
+    .filter((t) => t.flags.length || t.coingecko)
+    .sort((a, b) => b.flags.length - a.flags.length);
   const checked = Object.values(tokens).filter((t) => t.checked).length;
   const noHistory = loss.items.length > 0 && loss.unpricedAtTheft === loss.items.length;
 
@@ -133,18 +146,26 @@ export function TokenSection({ trace }: { trace: TraceResult }) {
         <section>
           <h2 className="text-lg font-semibold">Token checks</h2>
           <p className="mt-1 text-sm text-muted">
-            What each token&apos;s issuer can still do, read from the chain, plus RugCheck&apos;s danger-level warnings.
-            These are warning signs, not proof of a scam: big legitimate tokens keep some of these powers too.
+            For each token that moved: CoinGecko&apos;s trust data, what the issuer can still do (read from the chain),
+            and RugCheck&apos;s most serious warnings. These are warning signs, not proof of a scam: big legitimate
+            tokens keep some of these powers too.
           </p>
-          {flagged.length === 0 ? (
+          {shown.length === 0 ? (
             <p className="mt-3 text-sm">
               Nothing flagged across {checked} token{checked === 1 ? "" : "s"} checked.
             </p>
           ) : (
             <ul className="mt-3 space-y-3 text-sm">
-              {flagged.map((t) => (
-                <li key={t.mint} className="rounded-lg border border-warn/40 bg-surface p-3">
+              {shown.map((t) => (
+                <li
+                  key={t.mint}
+                  className={`rounded-lg border bg-surface p-3 ${t.flags.length ? "border-warn/40" : "border-border"}`}
+                >
                   <p className="flex flex-wrap items-center gap-2">
+                    {t.coingecko?.imageUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={t.coingecko.imageUrl} alt="" width={20} height={20} className="rounded-full" />
+                    )}
                     <span className="font-semibold">{t.symbol ?? tokenSymbol(t.mint)}</span>
                     {t.name && <span className="text-muted">{t.name}</span>}
                     <Address address={t.mint} />
@@ -159,14 +180,28 @@ export function TokenSection({ trace }: { trace: TraceResult }) {
                       </a>
                     )}
                   </p>
-                  <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-muted">
-                    {t.flags.map((f) => (
-                      <li key={f}>{f}</li>
-                    ))}
-                  </ul>
+                  {t.coingecko && <p className="mt-1.5 text-xs">{cgSummary(t.coingecko)}</p>}
+                  {t.flags.length > 0 ? (
+                    <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-muted">
+                      {t.flags.map((f) => (
+                        <li key={f}>{f}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-1.5 text-muted">Nothing flagged.</p>
+                  )}
                 </li>
               ))}
             </ul>
+          )}
+          {shown.some((t) => t.coingecko) && (
+            <p className="mt-2 text-xs text-muted">
+              Token trust data provided by{" "}
+              <a href="https://www.coingecko.com" target="_blank" rel="noreferrer" className="underline hover:text-accent">
+                CoinGecko
+              </a>
+              .
+            </p>
           )}
         </section>
       )}

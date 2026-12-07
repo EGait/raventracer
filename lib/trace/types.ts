@@ -86,6 +86,16 @@ export type TokenRisk = {
   /** Token-2022 extensions on the mint. */
   extensions: string[];
   rugcheck?: { score: number | null; risks: { name: string; level: string; description?: string }[] };
+  /** CoinGecko onchain token info (GeckoTerminal): trust score, verification, holders, category. */
+  coingecko?: {
+    gtScore: number | null;
+    verified: boolean;
+    honeypot: boolean | "unknown" | null;
+    holders: number | null;
+    top10Pct: number | null;
+    categories: string[];
+    imageUrl: string | null;
+  };
   /** Plain-English findings, each naming its source. Empty = nothing flagged. */
   flags: string[];
 };

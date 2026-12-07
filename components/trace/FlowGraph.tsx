@@ -1,51 +1,212 @@
 "use client";
 
 import "@xyflow/react/dist/style.css";
-import { Background, Controls, MarkerType, ReactFlow, type Edge, type Node } from "@xyflow/react";
-import { useMemo } from "react";
-import { shortAddress } from "@/lib/solana";
+import {
+  Background,
+  Controls,
+  MarkerType,
+  MiniMap,
+  Panel,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+  type Edge,
+  type Node,
+} from "@xyflow/react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Address } from "@/components/Address";
+import { shortAddress, solscanAccount } from "@/lib/solana";
 import { formatAmount } from "@/lib/tokens";
-import type { TraceResult } from "@/lib/trace/types";
-import { nodeTone } from "./labels";
+import type { TraceNode, TraceResult } from "@/lib/trace/types";
+import { labelText, nodeTone, STOP_TEXT } from "./labels";
 
-const COL_W = 340;
-const ROW_H = 64;
+const COL_W = 300;
+const ROW_H = 84;
+/** Below this zoom the text gets hard to read, so the first view never starts smaller. */
+const READABLE_ZOOM = 0.75;
+/** Above this many arrows, amount labels show only on the selected wallet's path. */
+const MAX_LABELED_EDGES = 18;
+const NODE_W = 210;
+const HEADER_Y = -70;
 
-export function FlowGraph({ trace }: { trace: TraceResult }) {
-  const { nodes, edges, height } = useMemo(() => {
-    const byHop = new Map<number, string[]>();
-    for (const n of trace.nodes) byHop.set(n.hop, [...(byHop.get(n.hop) ?? []), n.address]);
-    const tallest = Math.max(...[...byHop.values()].map((v) => v.length));
+/** The mini-map draws plain SVG, which can't read CSS variables, so it gets fixed colors that work in both themes. */
+const MINIMAP_COLOR: Record<string, string> = {
+  "var(--tone-victim)": "#3b82f6",
+  "var(--tone-exchange)": "#22c55e",
+  "var(--tone-bridge)": "#a855f7",
+  "var(--tone-mixer)": "#f59e0b",
+  "var(--tone-flagged)": "#e5484d",
+  "var(--tone-neutral)": "#7c828c",
+  "var(--border)": "#7c828c",
+};
 
-    const nodes: Node[] = trace.nodes.map((n) => {
-      const col = byHop.get(n.hop)!;
-      const row = col.indexOf(n.address);
-      const offset = ((tallest - col.length) * ROW_H) / 2;
+const LEGEND: [string, string][] = [
+  ["var(--tone-victim)", "Victim"],
+  ["var(--tone-exchange)", "Exchange / likely deposit"],
+  ["var(--tone-bridge)", "Bridge"],
+  ["var(--tone-flagged)", "Flagged"],
+  ["var(--tone-neutral)", "Program or busy service"],
+];
+
+function receivedSummary(n: TraceNode): string {
+  const parts = Object.entries(n.received).map(([mint, amt]) => formatAmount(amt, mint));
+  if (parts.length <= 2) return parts.join(" + ");
+  return `${parts.slice(0, 2).join(" + ")} +${parts.length - 2} more`;
+}
+
+/** Places each hop in its own column and orders wallets by where their funds came from, to cut crossing lines. */
+function layout(trace: TraceResult) {
+  const byHop = new Map<number, TraceNode[]>();
+  for (const n of trace.nodes) byHop.set(n.hop, [...(byHop.get(n.hop) ?? []), n]);
+  const parents = new Map<string, string[]>();
+  for (const e of trace.edges) parents.set(e.to, [...(parents.get(e.to) ?? []), e.from]);
+
+  const row = new Map<string, number>();
+  const hops = [...byHop.keys()].sort((a, b) => a - b);
+  for (const h of hops) {
+    const col = byHop.get(h)!;
+    const score = (n: TraceNode) => {
+      const ps = (parents.get(n.address) ?? []).map((p) => row.get(p)).filter((r): r is number => r !== undefined);
+      return ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : 0;
+    };
+    col.sort((a, b) => score(a) - score(b));
+    col.forEach((n, i) => row.set(n.address, i));
+  }
+  const tallest = Math.max(...[...byHop.values()].map((v) => v.length));
+  const pos = new Map<string, { x: number; y: number }>();
+  for (const [h, col] of byHop) {
+    const offset = ((tallest - col.length) * ROW_H) / 2;
+    col.forEach((n, i) => pos.set(n.address, { x: h * COL_W, y: offset + i * ROW_H }));
+  }
+  return { pos, hops, tallest, parents };
+}
+
+/**
+ * Every wallet on the way from the victim to `address`, and the edges between them. Only forward transfers
+ * (to a later hop) count, so money sent back to the victim doesn't light up unrelated branches.
+ */
+function pathTo(address: string, trace: TraceResult, hopOf: (a: string) => number) {
+  const nodes = new Set<string>([address]);
+  const edges = new Set<string>();
+  const queue = [address];
+  while (queue.length) {
+    const cur = queue.shift()!;
+    for (const e of trace.edges) {
+      if (e.to !== cur || hopOf(e.from) >= hopOf(e.to)) continue;
+      edges.add(`${e.from}|${e.to}`);
+      if (!nodes.has(e.from)) {
+        nodes.add(e.from);
+        queue.push(e.from);
+      }
+    }
+  }
+  // Also light up where the selected wallet sent funds next.
+  for (const e of trace.edges) if (e.from === address && hopOf(e.to) > hopOf(e.from)) {
+    edges.add(`${e.from}|${e.to}`);
+    nodes.add(e.to);
+  }
+  return { nodes, edges };
+}
+
+function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const { fitView, getZoom, setViewport } = useReactFlow();
+  const { pos, hops, tallest } = useMemo(() => layout(trace), [trace]);
+  const byAddr = useMemo(() => new Map(trace.nodes.map((n) => [n.address, n])), [trace]);
+  const path = useMemo(
+    () => (selected ? pathTo(selected, trace, (a) => byAddr.get(a)?.hop ?? 0) : null),
+    [selected, trace, byAddr],
+  );
+
+  /** Fit everything if it stays readable; otherwise start at a readable zoom from the top-left (the victim's side). */
+  const readableView = useCallback(async () => {
+    await fitView({ padding: 0.15, maxZoom: 1 });
+    if (getZoom() < READABLE_ZOOM) {
+      // Anchor to the top-left so the column headings and the victim's side are in view; drag for the rest.
+      await setViewport({ x: 40, y: 20 - HEADER_Y * READABLE_ZOOM, zoom: READABLE_ZOOM }, { duration: 300 });
+    }
+  }, [fitView, getZoom, setViewport]);
+
+  // Re-frame on first load and whenever full screen opens or closes.
+  useEffect(() => {
+    const t = setTimeout(() => void readableView(), 60);
+    return () => clearTimeout(t);
+  }, [readableView, expanded]);
+
+  const nodes: Node[] = useMemo(() => {
+    const headers: Node[] = hops.map((h) => ({
+      id: `header-${h}`,
+      position: { x: h * COL_W, y: HEADER_Y },
+      data: { label: h === 0 ? "Victim" : `Hop ${h}` },
+      draggable: false,
+      selectable: false,
+      connectable: false,
+      className: "rt-header",
+      style: {
+        width: NODE_W,
+        background: "transparent",
+        border: "none",
+        boxShadow: "none",
+        color: "var(--muted)",
+        fontSize: 12,
+        fontWeight: 600,
+        letterSpacing: "0.08em",
+        textTransform: "uppercase",
+        pointerEvents: "none",
+      },
+    }));
+    const wallets: Node[] = trace.nodes.map((n) => {
       const tone = nodeTone(n);
+      const dim = path && !path.nodes.has(n.address);
+      const isSel = selected === n.address;
       return {
         id: n.address,
-        position: { x: n.hop * COL_W, y: offset + row * ROW_H },
+        position: pos.get(n.address)!,
         data: {
           label: (
-            <div className="text-left">
-              <div className="font-mono text-xs">{shortAddress(n.address)}</div>
-              {tone.tag && <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-wide" style={{ color: tone.border }}>{tone.tag}</div>}
+            <div className="text-left leading-tight">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[13px]">{shortAddress(n.address)}</span>
+                {n.stop && !n.isVictim && (
+                  <span className="text-[10px] text-muted" title={STOP_TEXT[n.stop]}>
+                    endpoint
+                  </span>
+                )}
+              </div>
+              {tone.tag && (
+                <div className="mt-1 truncate text-[11px] font-semibold uppercase tracking-wide" style={{ color: tone.border }}>
+                  {tone.tag}
+                </div>
+              )}
+              {!n.isVictim && Object.keys(n.received).length > 0 && (
+                <div className="mt-1 truncate text-[11px] text-muted">{receivedSummary(n)}</div>
+              )}
             </div>
           ),
         },
+        draggable: false,
+        connectable: false,
         style: {
           background: "var(--surface)",
           color: "var(--foreground)",
-          border: `1.5px solid ${tone.border}`,
-          borderRadius: 8,
-          width: 170,
-          padding: "6px 10px",
+          border: `${isSel ? 2.5 : 1.5}px solid ${tone.border}`,
+          boxShadow: isSel ? `0 0 0 4px color-mix(in srgb, ${tone.border} 25%, transparent)` : undefined,
+          borderRadius: 10,
+          width: NODE_W,
+          padding: "8px 12px",
+          opacity: dim ? 0.3 : 1,
+          cursor: "pointer",
+          transition: "opacity 150ms",
         },
         sourcePosition: "right" as Node["sourcePosition"],
         targetPosition: "left" as Node["targetPosition"],
       };
     });
+    return [...headers, ...wallets];
+  }, [trace, pos, hops, path, selected]);
 
+  const edges: Edge[] = useMemo(() => {
     // Collapse repeated transfers between the same pair and token into one edge.
     const agg = new Map<string, { from: string; to: string; mint: string; amount: number; count: number; nft: boolean }>();
     for (const e of trace.edges) {
@@ -55,34 +216,200 @@ export function FlowGraph({ trace }: { trace: TraceResult }) {
       a.count++;
       agg.set(k, a);
     }
-    const edges: Edge[] = [...agg.entries()].map(([k, a]) => ({
-      id: k,
-      source: a.from,
-      target: a.to,
-      label: a.nft ? `NFT${a.count > 1 ? ` ×${a.count}` : ""}` : `${formatAmount(a.amount, a.mint)}${a.count > 1 ? ` (${a.count})` : ""}`,
-      labelStyle: { fill: "var(--foreground)", fontSize: 10 },
-      labelBgStyle: { fill: "var(--background)" },
-      style: { stroke: "var(--accent)", strokeWidth: 1.5 },
-      markerEnd: { type: MarkerType.ArrowClosed, color: "var(--accent)" },
-    }));
-    const height = Math.min(760, Math.max(380, tallest * ROW_H * 0.75 + 120));
-    return { nodes, edges, height };
-  }, [trace]);
+    const labelAll = agg.size <= MAX_LABELED_EDGES;
+    const hopOf = (a: string) => byAddr.get(a)?.hop ?? 0;
+    return [...agg.entries()].map(([k, a]) => {
+      const on = path?.edges.has(`${a.from}|${a.to}`);
+      const dim = path && !on;
+      // Funds going back to an earlier column (e.g. returned to the victim) draw faint and dashed.
+      const backwards = hopOf(a.to) <= hopOf(a.from);
+      const color = on ? "var(--foreground)" : backwards ? "var(--muted)" : "var(--accent)";
+      const text = a.nft ? `NFT${a.count > 1 ? ` ×${a.count}` : ""}` : `${formatAmount(a.amount, a.mint)}${a.count > 1 ? ` (${a.count}×)` : ""}`;
+      return {
+        id: k,
+        source: a.from,
+        target: a.to,
+        label: labelAll || on ? text : undefined,
+        labelStyle: { fill: "var(--foreground)", fontSize: 11, fontWeight: 500 },
+        labelBgStyle: { fill: "var(--background)", fillOpacity: 0.9 },
+        labelBgPadding: [6, 3] as [number, number],
+        labelBgBorderRadius: 4,
+        style: {
+          stroke: color,
+          strokeWidth: on ? 2.5 : 1.5,
+          strokeDasharray: backwards && !on ? "5 5" : undefined,
+          opacity: dim ? 0.12 : backwards && !on ? 0.5 : 1,
+        },
+        labelShowBg: true,
+        zIndex: on ? 10 : 0,
+        markerEnd: { type: MarkerType.ArrowClosed, color, width: 18, height: 18 },
+      };
+    });
+  }, [trace, path, byAddr]);
+
+  const onNodeClick = useCallback((_: unknown, node: Node) => {
+    if (!node.id.startsWith("header-")) setSelected((s) => (s === node.id ? null : node.id));
+  }, []);
+
+  const sel = selected ? byAddr.get(selected) : undefined;
+  const selSince = selected
+    ? Math.min(...trace.edges.filter((e) => e.to === selected).map((e) => e.timestamp))
+    : undefined;
 
   return (
-    <div className="rounded-lg border border-border bg-background" style={{ height }}>
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        fitView
-        fitViewOptions={{ minZoom: 0.7, maxZoom: 1.2 }}
-        minZoom={0.2}
-        nodesConnectable={false}
-        proOptions={{ hideAttribution: true }}
+    <ReactFlow
+      nodes={nodes}
+      edges={edges}
+      onNodeClick={onNodeClick}
+      onPaneClick={() => setSelected(null)}
+      fitView
+      fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
+      minZoom={0.15}
+      maxZoom={2}
+      nodesConnectable={false}
+      nodesDraggable={false}
+      // Inline, the mouse wheel scrolls the page as usual; drag to move around, pinch or +/- to zoom.
+      // Full screen, the wheel (or trackpad) moves around the graph and ctrl/pinch zooms.
+      panOnDrag
+      panOnScroll={expanded}
+      zoomOnScroll={false}
+      zoomOnPinch
+      zoomOnDoubleClick
+      preventScrolling={expanded}
+      proOptions={{ hideAttribution: true }}
+    >
+      <Background color="var(--border)" gap={24} />
+      <Controls showInteractive={false} fitViewOptions={{ padding: 0.15, maxZoom: 1, duration: 300 }} />
+      {tallest * hops.length > 6 && (
+        <MiniMap
+          pannable
+          zoomable
+          nodeColor={(n) => (n.id.startsWith("header-") ? "transparent" : MINIMAP_COLOR[nodeTone(byAddr.get(n.id)!).border] ?? "#7c828c")}
+          nodeBorderRadius={6}
+          bgColor="rgba(127,127,127,0.08)"
+          maskColor="rgba(0,0,0,0.35)"
+          style={{ border: "1px solid var(--border)", borderRadius: 8 }}
+        />
+      )}
+      {sel && (
+        <Panel position="top-right">
+          <div className="w-72 max-w-[80vw] rounded-lg border border-border bg-surface p-4 text-sm shadow-lg">
+            <div className="flex items-start justify-between gap-2">
+              <p className="font-semibold">{sel.isVictim ? "Victim wallet" : `Hop ${sel.hop}`}</p>
+              <button type="button" onClick={() => setSelected(null)} className="text-muted hover:text-foreground" aria-label="Close details">
+                ✕
+              </button>
+            </div>
+            <div className="mt-2">
+              <Address address={sel.address} chars={6} />
+            </div>
+            {sel.label && <p className="mt-2" style={{ color: nodeTone(sel).border }}>{labelText(sel)}</p>}
+            {sel.hints?.map((h) => (
+              <p key={h.category} className="mt-2 text-muted">
+                Raven Tracer pattern: {h.text}
+              </p>
+            ))}
+            {!sel.isVictim && Object.keys(sel.received).length > 0 && (
+              <p className="mt-2">
+                <span className="text-muted">Received: </span>
+                {Object.entries(sel.received)
+                  .map(([m, a]) => formatAmount(a, m))
+                  .join(", ")}
+              </p>
+            )}
+            {sel.stop && !sel.isVictim && <p className="mt-2 text-muted">{STOP_TEXT[sel.stop]}</p>}
+            <div className="mt-3 flex flex-wrap gap-3 text-xs">
+              <a href={solscanAccount(sel.address)} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                Open in Solscan ↗
+              </a>
+              {!sel.isVictim && selSince && Number.isFinite(selSince) && (
+                <Link href={`/trace/${sel.address}?since=${selSince}`} className="text-accent hover:underline">
+                  Trace from this wallet →
+                </Link>
+              )}
+            </div>
+          </div>
+        </Panel>
+      )}
+    </ReactFlow>
+  );
+}
+
+/** Buttons above the canvas, so they never cover the graph. */
+function Toolbar({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
+  const { fitView } = useReactFlow();
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b border-border bg-surface px-3 py-2">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium hover:border-accent"
       >
-        <Background color="var(--border)" />
-        <Controls showInteractive={false} />
-      </ReactFlow>
+        {expanded ? "✕ Close full screen" : "⤢ Full screen"}
+      </button>
+      <button
+        type="button"
+        onClick={() => void fitView({ padding: 0.15, maxZoom: 1, duration: 300 })}
+        className="rounded-md border border-border bg-background px-3 py-1.5 text-sm hover:border-accent"
+      >
+        Show everything
+      </button>
+      <span className="ml-auto hidden text-xs text-muted sm:inline">
+        {expanded
+          ? "Scroll or drag to move · pinch or ctrl + scroll to zoom · Esc to close"
+          : "Drag to move · + / − or pinch to zoom · click a wallet for details"}
+      </span>
+    </div>
+  );
+}
+
+export function FlowGraph({ trace }: { trace: TraceResult }) {
+  const [expanded, setExpanded] = useState(false);
+  const tallest = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const n of trace.nodes) counts.set(n.hop, (counts.get(n.hop) ?? 0) + 1);
+    return Math.max(...counts.values());
+  }, [trace]);
+  const height = Math.min(760, Math.max(440, tallest * ROW_H * READABLE_ZOOM + 140));
+
+  useEffect(() => {
+    if (!expanded) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setExpanded(false);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [expanded]);
+
+  return (
+    <div>
+      <ReactFlowProvider>
+        <div
+          className={
+            expanded
+              ? "fixed inset-0 z-50 flex flex-col bg-background"
+              : "flex flex-col overflow-hidden rounded-lg border border-border bg-background"
+          }
+          style={expanded ? undefined : { height }}
+        >
+          <Toolbar expanded={expanded} onToggle={() => setExpanded((v) => !v)} />
+          <div className="min-h-0 flex-1">
+            <Graph trace={trace} expanded={expanded} />
+          </div>
+        </div>
+      </ReactFlowProvider>
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+        {LEGEND.map(([color, text]) => (
+          <span key={text} className="inline-flex items-center gap-1.5">
+            <span className="inline-block size-3 rounded-sm border-2" style={{ borderColor: color }} />
+            {text}
+          </span>
+        ))}
+        <span>Dashed lines: funds sent back to an earlier wallet.</span>
+      </div>
     </div>
   );
 }

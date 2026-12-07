@@ -75,12 +75,32 @@ body {
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
 
-/* React Flow controls follow the theme */
+/* Flow graph controls follow the site theme instead of React Flow's white defaults. */
+.react-flow__controls {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: none;
+}
 .react-flow__controls-button {
   background: var(--surface);
-  border-bottom-color: var(--border);
+  border-bottom: 1px solid var(--border);
+  color: var(--foreground);
   fill: var(--foreground);
+  width: 32px;
+  height: 32px;
 }
 .react-flow__controls-button:hover {
   background: var(--border);
+}
+.react-flow__controls-button svg {
+  fill: var(--foreground);
+  max-width: 14px;
+  max-height: 14px;
+}
+.react-flow__node-default {
+  box-shadow: none;
+}
+.rt-header .react-flow__handle {
+  display: none;
 }

@@ -5,7 +5,8 @@ import type { TokenRisk } from "@/lib/trace/types";
 
 /**
  * Free token checks: mint/freeze authority and Token-2022 extensions from Helius RPC (1 credit per 100 mints),
- * plus RugCheck's public risk summary (no key, unpublished limits) for a few key tokens.
+ * plus, for a few key tokens, CoinGecko's onchain token info (trust score, verification, holders, honeypot check)
+ * and RugCheck's public risk summary (no key, unpublished limits).
  * Every finding is a "can" or "RugCheck says", never a verdict: big legitimate tokens keep authorities too.
  */
 const DAY = 86400;
@@ -61,6 +62,49 @@ async function rugcheck(mint: string): Promise<RugSummary | null> {
   }
 }
 
+type CgInfo = {
+  data?: {
+    attributes: {
+      gt_score?: number | null;
+      gt_verified?: boolean;
+      is_honeypot?: boolean | "unknown" | null;
+      categories?: string[];
+      image_url?: string | null;
+      holders?: { count?: number | null; distribution_percentage?: { top_10?: string | null } | null } | null;
+    };
+  };
+};
+
+/** CoinGecko's onchain token info for one mint, when a CoinGecko key is set. */
+async function coingeckoInfo(mint: string): Promise<TokenRisk["coingecko"] | null> {
+  const key = process.env.COINGECKO_API_KEY;
+  if (!key) return null;
+  const demo = process.env.COINGECKO_PLAN?.trim().toLowerCase() === "demo";
+  const base = demo ? "https://api.coingecko.com/api/v3" : "https://pro-api.coingecko.com/api/v3";
+  try {
+    const res = await fetch(`${base}/onchain/networks/solana/tokens/${mint}/info`, {
+      headers: { [demo ? "x-cg-demo-api-key" : "x-cg-pro-api-key"]: key, accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(6_000),
+    });
+    if (!res.ok) return null;
+    const a = ((await res.json()) as CgInfo).data?.attributes;
+    if (!a) return null;
+    const top10 = Number(a.holders?.distribution_percentage?.top_10);
+    return {
+      gtScore: typeof a.gt_score === "number" ? a.gt_score : null,
+      verified: a.gt_verified === true,
+      honeypot: a.is_honeypot ?? null,
+      holders: a.holders?.count ?? null,
+      top10Pct: Number.isFinite(top10) ? top10 : null,
+      categories: a.categories ?? [],
+      imageUrl: a.image_url && !a.image_url.includes("missing") ? a.image_url : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function mapLimit<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let i = 0;
@@ -84,7 +128,7 @@ export async function checkTokens(mints: string[], rugcheckFirst: string[] = [])
   const todo: string[] = [];
   for (const m of [...new Set(mints)]) {
     if (knownSymbol(m)) continue;
-    const hit = await cacheGet<TokenRisk>(`tokenrisk:v2:${m}`, DAY);
+    const hit = await cacheGet<TokenRisk>(`tokenrisk:v3:${m}`, DAY);
     if (hit) out[m] = hit;
     else todo.push(m);
   }
@@ -111,7 +155,11 @@ export async function checkTokens(mints: string[], rugcheckFirst: string[] = [])
   const order = [...todo].sort((a, b) => Number(rugcheckFirst.includes(b)) - Number(rugcheckFirst.includes(a)));
   const rugTargets = new Set(order.slice(0, RUGCHECK_MAX));
   const rug = new Map<string, RugSummary | null>();
-  await mapLimit([...rugTargets], 2, async (m) => rug.set(m, await rugcheck(m)));
+  const cgInfo = new Map<string, TokenRisk["coingecko"] | null>();
+  await Promise.all([
+    mapLimit([...rugTargets], 2, async (m) => rug.set(m, await rugcheck(m))),
+    mapLimit([...rugTargets], 3, async (m) => cgInfo.set(m, await coingeckoInfo(m))),
+  ]);
 
   const writes: Promise<void>[] = [];
   todo.forEach((mint, i) => {
@@ -138,6 +186,15 @@ export async function checkTokens(mints: string[], rugcheckFirst: string[] = [])
       if (x.level === "danger") flags.push(`RugCheck: ${x.name}`);
     }
 
+    const cgi = cgInfo.get(mint) ?? undefined;
+    if (cgi) {
+      if (cgi.honeypot === true) flags.push("CoinGecko: flagged as a honeypot (you may be able to buy but not sell)");
+      if (cgi.gtScore != null && cgi.gtScore < 30) flags.push(`CoinGecko: low trust score (${Math.round(cgi.gtScore)} out of 100)`);
+      // Custodied assets (tokenized stocks) are concentrated by design, so only flag unverified tokens.
+      if (!cgi.verified && cgi.top10Pct != null && cgi.top10Pct >= 80)
+        flags.push(`CoinGecko: the 10 biggest holders own ${Math.round(cgi.top10Pct)}% of the supply`);
+    }
+
     const risk: TokenRisk = {
       mint,
       symbol: names.get(mint)?.symbol,
@@ -147,11 +204,12 @@ export async function checkTokens(mints: string[], rugcheckFirst: string[] = [])
       freezeAuthority,
       extensions,
       rugcheck: r ? { score: r.score_normalised ?? null, risks: rugRisks } : undefined,
+      coingecko: cgi,
       flags,
     };
     out[mint] = risk;
     // Only cache complete answers, so a failed call is retried next time.
-    if (info && (!rugTargets.has(mint) || r)) writes.push(cacheSet(`tokenrisk:v2:${mint}`, risk));
+    if (info && (!rugTargets.has(mint) || r)) writes.push(cacheSet(`tokenrisk:v3:${mint}`, risk));
   });
   await Promise.all(writes);
   return out;

@@ -157,7 +157,7 @@ export function TraceView({ wallet, since }: { wallet: string; since?: string })
 
       <section>
         <h2 className="text-lg font-semibold">Flow graph</h2>
-        <p className="mb-3 text-sm text-muted">Columns are hops from the victim. Drag to pan, scroll to zoom.</p>
+        <p className="mb-3 text-sm text-muted">Columns are hops from the victim. Click any wallet to highlight how the money reached it.</p>
         <FlowGraph trace={trace} />
       </section>
 

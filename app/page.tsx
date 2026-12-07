@@ -14,9 +14,9 @@ export default function Home() {
 
       <MoneyForm />
       <ExampleWallet
-        address="oefbz5FYaNGp8VFYLKX5YBDBi7bvLNAd1tBhQR2eyaF"
-        href="/money/oefbz5FYaNGp8VFYLKX5YBDBi7bvLNAd1tBhQR2eyaF?days=90"
-        label="See its last 90 days"
+        address="8WRCJ3FnU2yrxDVhJ8T6a2UpDfCpUXwa6xUaXgDo2YfA"
+        href="/money/8WRCJ3FnU2yrxDVhJ8T6a2UpDfCpUXwa6xUaXgDo2YfA?days=30"
+        label="See its last 30 days"
       />
 
       <section id="trace" className="mt-16 scroll-mt-6 rounded-lg border border-border bg-surface p-6">

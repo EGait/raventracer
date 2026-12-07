@@ -88,7 +88,7 @@ function Report({ data }: { data: MoneyResult }) {
           <p className="mt-2 text-sm text-muted">
             {top && spending.totalUsd > 0 && (
               <>
-                Most of it went to <strong className="text-foreground">{catLabel(top.id).toLowerCase()}</strong> (
+                Most of it went to <strong className="text-foreground">{catLabel(top.id).replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}</strong> (
                 {Math.round((top.usd / spending.totalUsd) * 100)}%)
                 {top.id === "tokens" && topToken ? (
                   <>

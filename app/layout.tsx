@@ -28,8 +28,8 @@ export const metadata: Metadata = {
 const themeScript = `try{var t=localStorage.getItem("theme");if(t!=="light"&&t!=="dark")t="light";document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="light"}`;
 
 const nav = [
-  { href: "/#money", label: "Spending" },
-  { href: "/#trace", label: "Trace stolen funds" },
+  { href: "/#money", label: "Spending", short: "Spending" },
+  { href: "/#trace", label: "Trace stolen funds", short: "Trace" },
 ];
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -49,10 +49,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Link href="/" aria-label="Raven Tracer home">
               <Logo />
             </Link>
-            <nav className="flex items-center gap-5 text-sm text-muted">
+            <nav className="flex items-center gap-4 text-sm text-muted sm:gap-5">
               {nav.map((n) => (
-                <Link key={n.href} href={n.href} className="hover:text-foreground">
-                  {n.label}
+                <Link key={n.href} href={n.href} className="whitespace-nowrap hover:text-foreground">
+                  <span className="sm:hidden">{n.short}</span>
+                  <span className="hidden sm:inline">{n.label}</span>
                 </Link>
               ))}
               <ThemeToggle />

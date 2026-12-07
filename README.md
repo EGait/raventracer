@@ -22,10 +22,16 @@ Raven Tracer started on 30 Nov 2026 as a stolen-funds tracer. Everything below w
   - **Where the money went.** Every outgoing transaction is valued at the SOL price at the hour it happened and sorted into plain buckets: buying tokens, NFTs, exchanges, staking & DeFi, apps, network fees, and wallets we don't recognize. For token buys it shows what you bought, and whether you still hold it or sold it.
   - **Who you paid, your biggest payments, and a day-by-day chart.**
   - **Connect wallet** (Phantom, Solflare, Backpack) to fill in your own address. Read-only: Raven Tracer never asks you to sign anything.
+- **Tracer additions, built 7 Dec 2026.** The tracer's core (follow transfers hop by hop, stop at exchanges) predates 1 Dec; these parts are new:
+  - **Estimated value sent out.** Every transfer out of the traced wallet is priced at the hour it happened, using CoinGecko's price history, or the token's top-pool hourly candles for tokens CoinGecko doesn't list. Today's value of the same tokens comes from CoinGecko's current onchain prices.
+  - **Token checks.** For each token that moved: CoinGecko's token info (trust score, verified status, category such as "Tokenized Stocks", holder count, top-10 share, honeypot check), plus what the issuer can still do, read from the chain (mint more, freeze, take tokens, pause, transfer hooks and fees), plus RugCheck's danger-level warnings. Shown as warning signs, not verdicts.
+  - **Known program list.** 116 Solana programs (DEXes, launchpads, bridges, system programs), each with a source and checked as executable onchain, so a trace names them instead of chasing them as suspects.
+  - **"Likely deposit address" hint.** An unknown wallet that passed everything on to one exchange is flagged as that exchange's likely deposit address: the address to put in a freeze request.
+  - **New flow graph.** Readable at any size, a full-screen mode, click a wallet to highlight how the money reached it, a mini-map, and page scrolling that doesn't get trapped by the graph.
 - The home page now leads with spending; the tracer is the second tool.
 - The site was renamed from "Ravenmark Security" to "Raven Tracer" to cover both tools.
 
-Code: `lib/coingecko.ts`, `lib/money/*`, `components/money/*`, `app/api/money/route.ts`, `app/money/[wallet]/page.tsx`.
+Code: `lib/coingecko.ts`, `lib/money/*`, `components/money/*`, `app/api/money/route.ts`, `app/money/[wallet]/page.tsx`; for the tracer additions, `lib/prices.ts`, `lib/tokenRisk.ts`, `lib/programs.ts`, `lib/trace/programs.json`, `lib/trace/rules.ts`, `app/api/trace/tokens/route.ts`, `components/trace/*`.
 
 ## How the CoinGecko API is used
 
@@ -37,8 +43,14 @@ All calls are server-side (`lib/coingecko.ts`); the key never reaches the browse
 | `/onchain/simple/networks/solana/token_price/{addresses}` | 24h price change for each held token. |
 | `/simple/price?ids=solana` | Current SOL price and 24h change. |
 | `/coins/solana/market_chart` | Hourly SOL/USD history, so a payment made last Tuesday is valued at last Tuesday's price, not today's. |
+| `/coins/solana/contract/{mint}/market_chart/range` | Tracer: a stolen token's USD price at the hour it left the victim's wallet (listed coins). |
+| `/onchain/networks/solana/tokens/{mint}/pools` + `/onchain/networks/solana/pools/{pool}/ohlcv/hour` | Tracer: the same historical price for long-tail tokens with no coin listing, from their top pool's hourly candles. |
+| `/onchain/simple/networks/solana/token_price/{addresses}` | Tracer: today's value of what was taken. |
+| `/onchain/networks/solana/tokens/{mint}/info` | Tracer: token trust data for every token that moved (GeckoTerminal trust score, verified, categories, holder count and top-10 share, honeypot flag). |
 
-The onchain endpoints cover long-tail Solana tokens that have no CoinGecko listing yet, which is most of what a typical wallet holds. A token CoinGecko doesn't know is shown as "no price data" rather than guessed at. Every money page carries a "Data provided by CoinGecko" attribution linking to the API.
+The onchain endpoints cover long-tail Solana tokens that have no CoinGecko listing yet, which is most of what a typical wallet holds. A token CoinGecko doesn't know is shown as "no price data" rather than guessed at. Every money page carries a "Data provided by CoinGecko" attribution linking to the API, and the trace page credits CoinGecko under its prices and its token trust data. Historical prices are cached for good (the past doesn't change), so repeat traces cost no extra calls.
+
+Other sources are used only alongside CoinGecko: Jupiter's free price API fills in a current price when CoinGecko has none, and RugCheck's public API adds rug-pull warnings.
 
 ## How Solana is used
 
@@ -47,11 +59,15 @@ Wallet data comes straight from Solana mainnet through Helius (`lib/helius.ts`):
 - **Balances:** the DAS `getAssetsByOwner` RPC method returns the SOL balance, every fungible token, and an NFT count.
 - **History:** the Enhanced Transactions API returns parsed transactions (up to 800 for the money page) with token transfers, native transfers, fees, and the program that handled each one (Jupiter, Raydium, Magic Eden, Marinade and so on). Raven Tracer uses that `source` field and the net balance change per transaction to decide each bucket.
 - **Exchanges:** recipients are checked against a table of exchange addresses, each with a published source (see [Labels](#labels)).
+- **Token mints:** `getMultipleAccounts` reads each traced token's mint and freeze authority and its Token-2022 extensions, and DAS `getAssetBatch` gives names and symbols.
+- **Programs:** every ID in `lib/trace/programs.json` is checked to be an executable program on mainnet (`npm run programs:check`).
 - **Connect wallet:** uses the wallet's injected provider only to read the public key.
 
 ## Tracing stolen funds
 
-Paste a drained wallet at `/trace/[wallet]`. Raven Tracer follows outgoing funds up to four hops, stops at exchanges, bridges and mixers, and lists every endpoint with the transaction signatures, so a victim can report deposit addresses to the exchange while there's still time to freeze them. NFT marketplace activity is ignored so trades don't look like theft.
+Paste a drained wallet at `/trace/[wallet]`. Raven Tracer follows outgoing funds up to four hops, stops at exchanges, bridges, mixers and known programs, and lists every endpoint with the transaction signatures, so a victim can report deposit addresses to the exchange while there's still time to freeze them. NFT marketplace activity is ignored so trades don't look like theft.
+
+After the trace, the page prices what left the wallet (then and now) and checks every token that moved. That runs as a second request (`POST /api/trace/tokens`), so a slow price source never holds up the trace itself.
 
 Planned, not built yet: saved public incident reports, and a shared drainer watchlist with admin review (see SPEC.md).
 
@@ -62,6 +78,8 @@ Labels are the weakest part of any on-chain tool, so Raven Tracer is strict abou
 What's loaded today:
 
 - **OKX: 16,050 addresses**, from OKX's own proof-of-reserves file. Each Solana address signed "I am an OKX address" and Raven Tracer verifies every ed25519 signature before importing it.
+- **Known programs: 116**, in `lib/trace/programs.json`: Jupiter's published program-to-name list (fetched 7 Dec 2026), Solana's system programs, Jupiter V6, deBridge and Wormhole, each with its source.
+- **Patterns, not labels:** "likely deposit address" is Raven Tracer's own guess from the transfers, shown as "looks like", with the transactions behind it.
 - Hand-curated `labels.csv`: empty for now.
 
 Known gap: most exchanges don't publish their Solana wallets, and every customer gets a unique deposit address that no public list covers. So money sent to Coinbase, Binance and others usually shows up as "wallets we don't recognize", and the UI says so.
@@ -95,6 +113,7 @@ Apply the schema by running `supabase/migrations/0001_init.sql` in the Supabase 
 | `HELIUS_WEBHOOK_SECRET` | Verifying `/api/helius-webhook` calls |
 | `COINGECKO_API_KEY` | Prices and token data. Demo and paid keys both work; the plan is detected automatically. |
 | `COINGECKO_PLAN` | Optional. `pro` or `demo` to skip auto-detection. |
+| `JUPITER_API_KEY` | Optional. A free Jupiter key raises the fallback price API's rate limit; it works without one. |
 | `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public reads |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-side writes and the response cache |
 | `ADMIN_PASSWORD` | `/admin` (planned) |

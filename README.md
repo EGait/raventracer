@@ -20,6 +20,21 @@ Live: https://raventracer.vercel.app · Demo video: _link added before submissio
 
 The wallets in these screenshots are ordinary public Solana wallets picked for demonstration, not known victims or suspects. "Starting wallet" is simply where a trace begins.
 
+## Powered by the CoinGecko API
+
+CoinGecko is the data layer behind every number a user sees. Without it, Raven Tracer would show raw token amounts with no idea what they're worth.
+
+| What the user sees (example wallet) | CoinGecko data behind it |
+|---|---|
+| **"Your wallet is worth $5,558"** | Live USD prices for SOL and every token, including long-tail tokens with no coin listing (onchain token data) |
+| **"Junk tokens you can't sell"** | Pool liquidity per token: under $5,000 of liquidity means it can't realistically be sold, so it's left out of the total |
+| **"You spent $41K: 87% on NFTs"** | Hourly SOL price history, so every past payment is valued at the price on the day it happened |
+| **"ZEC: $4,700 in, down $3,434"** | Today's prices against what was paid and what came back from selling |
+| **"$1,595 sent out, worth $840 today"** (tracer) | Historical token prices at the hour of each transfer, from coin price history or the token's top pool's hourly candles |
+| **Token checks** (tracer) | Token info: trust score, verified status, category, holder count, top-10 share, honeypot flag |
+
+**8 CoinGecko endpoints, 5 of them onchain (GeckoTerminal) data.** Full list and details in [How the CoinGecko API is used](#how-the-coingecko-api-is-used). Attribution ("Data provided by CoinGecko") appears on every page that shows prices.
+
 ## Hackathon entry: "Where's my money" (built from 1 Dec 2026)
 
 Raven Tracer started on 30 Nov 2026 as a stolen-funds tracer. Everything below was built from 1 Dec 2026 for the CoinGecko "Long Tail: Consumer Apps with CoinGecko Data" track:

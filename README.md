@@ -99,6 +99,12 @@ Known gap: most exchanges don't publish their Solana wallets, and every customer
 
 Reason codes: `DR01` funds direct from a confirmed victim · `DR02` within 2 hops of a confirmed drainer · `DR03` community report with evidence · `DR04` phishing contract or signature pattern · `EX01` exchange · `BR01` bridge · `MX01` mixer.
 
+## Coming next
+
+- **Ask for a human review.** A free request form at the end of a trace, for when the automatic trace isn't enough. It will never ask for a fee, a seed phrase or a wallet signature.
+- **More exchange labels.** Exchange main wallets learned from their known deposit addresses, so deposit addresses that aren't in any published list can still be recognised.
+- **Fresh-wallet check.** Flag wallets created minutes before they received stolen funds, and wallets that share a funder.
+
 ## Stack
 
 Next.js (App Router) + TypeScript + Tailwind · CoinGecko API · Helius · Supabase (Postgres) · Vercel

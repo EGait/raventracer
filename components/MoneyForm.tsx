@@ -76,7 +76,7 @@ export function MoneyForm() {
       </div>
       {error && <p className="mt-2 text-sm text-accent">{error}</p>}
       <p className="mt-2 text-xs text-muted">
-        Connecting only shares your public address. Ravenmark never asks you to sign anything here.
+        Connecting only shares your public address. Raven Tracer never asks you to sign anything here.
       </p>
     </form>
   );

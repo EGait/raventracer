@@ -1,4 +1,4 @@
-# Ravenmark labels seed. One wallet per row. Lines starting with # are ignored.
+# Raven Tracer labels seed. One wallet per row. Lines starting with # are ignored.
 # Rules: never invent an address; every row needs an https source_url showing where the label came from.
 # label_type: exchange | bridge | mixer | drainer | phishing | protocol
 # reason_code: exchange=EX01, bridge=BR01, mixer=MX01, drainer=DR01-DR04, phishing=DR04

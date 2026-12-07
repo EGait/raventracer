@@ -1,12 +1,12 @@
-<p align="center"><img src="public/ravenmark-lockup-dark.svg" alt="Ravenmark" width="420"></p>
+<p align="center"><img src="public/ravenmark-lockup-dark.svg" alt="Raven Tracer" width="420"></p>
 
-# Ravenmark
+# Raven Tracer
 
-See where your Solana money goes. Paste any wallet (or connect yours) and Ravenmark shows what it's worth, what you spent the most on, who you paid, and which of your tokens are junk you can't actually sell. In plain English, no spreadsheets.
+See where your Solana money goes. Paste any wallet (or connect yours) and Raven Tracer shows what it's worth, what you spent the most on, who you paid, and which of your tokens are junk you can't actually sell. In plain English, no spreadsheets.
 
 If money left that you didn't send, the same site traces where the stolen funds went and which exchange they reached, so you know who to report it to.
 
-Ravens remember faces. Ravenmark remembers where every coin went.
+Ravens remember faces. Raven Tracer remembers where every coin went.
 
 Live: https://ravenmark.vercel.app · Spec: [SPEC.md](SPEC.md)
 
@@ -14,16 +14,16 @@ Live: https://ravenmark.vercel.app · Spec: [SPEC.md](SPEC.md)
 
 ## Hackathon entry: "Where's my money" (built from 1 Dec 2026)
 
-Ravenmark started on 30 Nov 2026 as a stolen-funds tracer. Everything below was built from 1 Dec 2026 for the CoinGecko "Long Tail: Consumer Apps with CoinGecko Data" track:
+Raven Tracer started on 30 Nov 2026 as a stolen-funds tracer. Everything below was built from 1 Dec 2026 for the CoinGecko "Long Tail: Consumer Apps with CoinGecko Data" track:
 
 - **`/money/[wallet]`**: a spending and holdings page for any Solana wallet, over the last 7, 30 or 90 days.
   - **What it's worth.** Every SOL and token balance, valued in USD with CoinGecko prices and 24h change.
   - **Junk tokens called out.** Tokens whose pools hold under $5,000 of liquidity can't realistically be sold, so they're flagged and left out of the total instead of inflating it. Airdropped spam lands here.
   - **Where the money went.** Every outgoing transaction is valued at the SOL price at the hour it happened and sorted into plain buckets: buying tokens, NFTs, exchanges, staking & DeFi, apps, network fees, and wallets we don't recognize. For token buys it shows what you bought, and whether you still hold it or sold it.
   - **Who you paid, your biggest payments, and a day-by-day chart.**
-  - **Connect wallet** (Phantom, Solflare, Backpack) to fill in your own address. Read-only: Ravenmark never asks you to sign anything.
+  - **Connect wallet** (Phantom, Solflare, Backpack) to fill in your own address. Read-only: Raven Tracer never asks you to sign anything.
 - The home page now leads with spending; the tracer is the second tool.
-- The site was renamed from "Ravenmark Security" to "Ravenmark" to cover both.
+- The site was renamed from "Ravenmark Security" to "Raven Tracer" to cover both tools.
 
 Code: `lib/coingecko.ts`, `lib/money/*`, `components/money/*`, `app/api/money/route.ts`, `app/money/[wallet]/page.tsx`.
 
@@ -45,23 +45,23 @@ The onchain endpoints cover long-tail Solana tokens that have no CoinGecko listi
 Wallet data comes straight from Solana mainnet through Helius (`lib/helius.ts`):
 
 - **Balances:** the DAS `getAssetsByOwner` RPC method returns the SOL balance, every fungible token, and an NFT count.
-- **History:** the Enhanced Transactions API returns parsed transactions (up to 800 for the money page) with token transfers, native transfers, fees, and the program that handled each one (Jupiter, Raydium, Magic Eden, Marinade and so on). Ravenmark uses that `source` field and the net balance change per transaction to decide each bucket.
+- **History:** the Enhanced Transactions API returns parsed transactions (up to 800 for the money page) with token transfers, native transfers, fees, and the program that handled each one (Jupiter, Raydium, Magic Eden, Marinade and so on). Raven Tracer uses that `source` field and the net balance change per transaction to decide each bucket.
 - **Exchanges:** recipients are checked against a table of exchange addresses, each with a published source (see [Labels](#labels)).
 - **Connect wallet:** uses the wallet's injected provider only to read the public key.
 
 ## Tracing stolen funds
 
-Paste a drained wallet at `/trace/[wallet]`. Ravenmark follows outgoing funds up to four hops, stops at exchanges, bridges and mixers, and lists every endpoint with the transaction signatures, so a victim can report deposit addresses to the exchange while there's still time to freeze them. NFT marketplace activity is ignored so trades don't look like theft.
+Paste a drained wallet at `/trace/[wallet]`. Raven Tracer follows outgoing funds up to four hops, stops at exchanges, bridges and mixers, and lists every endpoint with the transaction signatures, so a victim can report deposit addresses to the exchange while there's still time to freeze them. NFT marketplace activity is ignored so trades don't look like theft.
 
 Planned, not built yet: saved public incident reports, and a shared drainer watchlist with admin review (see SPEC.md).
 
 ## Labels
 
-Labels are the weakest part of any on-chain tool, so Ravenmark is strict about them: **no label without a public source, and no invented addresses.** A wallet we can't identify is shown as unrecognized, never guessed.
+Labels are the weakest part of any on-chain tool, so Raven Tracer is strict about them: **no label without a public source, and no invented addresses.** A wallet we can't identify is shown as unrecognized, never guessed.
 
 What's loaded today:
 
-- **OKX: 16,050 addresses**, from OKX's own proof-of-reserves file. Each Solana address signed "I am an OKX address" and Ravenmark verifies every ed25519 signature before importing it.
+- **OKX: 16,050 addresses**, from OKX's own proof-of-reserves file. Each Solana address signed "I am an OKX address" and Raven Tracer verifies every ed25519 signature before importing it.
 - Hand-curated `labels.csv`: empty for now.
 
 Known gap: most exchanges don't publish their Solana wallets, and every customer gets a unique deposit address that no public list covers. So money sent to Coinbase, Binance and others usually shows up as "wallets we don't recognize", and the UI says so.
@@ -118,4 +118,4 @@ CI runs the same three on every push to `main` and every PR.
 
 ---
 
-Ravenmark is an independent tool that only reads public blockchain data. We never ask for seed phrases or private keys, and we never charge to recover funds.
+Raven Tracer is an independent tool that only reads public blockchain data. We never ask for seed phrases or private keys, and we never charge to recover funds.

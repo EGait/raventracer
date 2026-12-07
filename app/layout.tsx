@@ -18,10 +18,10 @@ const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: { default: "Ravenmark: see where your Solana money goes", template: "%s · Ravenmark" },
+  title: { default: "Raven Tracer: see where your Solana money goes", template: "%s · Raven Tracer" },
   description,
-  openGraph: { siteName: "Ravenmark", title: "Ravenmark", description, type: "website" },
-  twitter: { card: "summary_large_image", title: "Ravenmark", description },
+  openGraph: { siteName: "Raven Tracer", title: "Raven Tracer", description, type: "website" },
+  twitter: { card: "summary_large_image", title: "Raven Tracer", description },
 };
 
 // Runs before paint: saved choice, else system preference, else dark.
@@ -46,7 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <header className="border-b border-border">
           <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
-            <Link href="/" aria-label="Ravenmark home">
+            <Link href="/" aria-label="Raven Tracer home">
               <Logo />
             </Link>
             <nav className="flex items-center gap-5 text-sm text-muted">
@@ -64,7 +64,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 
         <footer className="border-t border-border">
           <div className="mx-auto max-w-5xl px-4 py-6 text-sm text-muted">
-            Ravenmark is an independent tool. It only reads public blockchain data. We never ask for seed phrases or private keys, and we never
+            Raven Tracer is an independent tool. It only reads public blockchain data. We never ask for seed phrases or private keys, and we never
             charge to recover funds.
           </div>
         </footer>

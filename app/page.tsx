@@ -17,7 +17,7 @@ export default function Home() {
         <p className="text-sm font-medium uppercase tracking-widest text-accent">Wallet drained?</p>
         <h2 className="mt-2 text-2xl font-bold">Ravens never forget a face.</h2>
         <p className="mt-2 text-muted">
-          Paste a drained wallet. Ravenmark follows the funds up to four hops, labels where they landed (exchange,
+          Paste a drained wallet. Raven Tracer follows the funds up to four hops, labels where they landed (exchange,
           bridge, mixer, known drainer), and gives you a report you can post in your Discord.
         </p>
         <TraceForm />

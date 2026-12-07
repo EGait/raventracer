@@ -16,7 +16,7 @@ export function Logo({ className }: { className?: string }) {
     <span className={`inline-flex items-center gap-2 ${className ?? ""}`}>
       <RavenMark size={30} />
       <span className="font-extrabold tracking-tight">
-        Ravenmark<span className="text-accent">.</span>
+        Raven Tracer<span className="text-accent">.</span>
       </span>
     </span>
   );

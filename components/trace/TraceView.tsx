@@ -7,6 +7,7 @@ import { solscanTx } from "@/lib/solana";
 import { formatAmount } from "@/lib/tokens";
 import type { TraceNode, TraceResult } from "@/lib/trace/types";
 import { FlowGraph } from "./FlowGraph";
+import { TokenSection } from "./TokenSection";
 import { labelText, nodeTone, STOP_TEXT } from "./labels";
 
 type State = { status: "loading" } | { status: "error"; message: string } | { status: "done"; trace: TraceResult };
@@ -151,6 +152,8 @@ export function TraceView({ wallet, since }: { wallet: string; since?: string })
           </ul>
         </section>
       )}
+
+      <TokenSection trace={trace} />
 
       <section>
         <h2 className="text-lg font-semibold">Flow graph</h2>

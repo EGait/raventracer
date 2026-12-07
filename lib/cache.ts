@@ -9,8 +9,9 @@ function supabaseConfigured() {
   return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
-export async function cacheGet<T>(key: string): Promise<T | null> {
-  const ttlMs = TRACE_CONFIG.cacheTtlSeconds * 1000;
+/** Reads `key` if it was written less than `ttlSeconds` ago (default: the trace cache TTL). */
+export async function cacheGet<T>(key: string, ttlSeconds: number = TRACE_CONFIG.cacheTtlSeconds): Promise<T | null> {
+  const ttlMs = ttlSeconds * 1000;
   if (!supabaseConfigured()) {
     const hit = memory.get(key);
     return hit && Date.now() - hit.at < ttlMs ? (hit.value as T) : null;

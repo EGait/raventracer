@@ -72,3 +72,48 @@ export type TraceResult = {
   marketplace: { signature: string; timestamp: number; type: string; source: string; description: string }[];
   config: { maxHops: number; maxWallets: number };
 };
+
+/** Free token check for one mint. Flags say what the issuer *can* do, never that the token is a scam. */
+export type TokenRisk = {
+  mint: string;
+  symbol?: string;
+  name?: string;
+  /** False when the mint account couldn't be read. */
+  checked: boolean;
+  /** null = disabled; undefined = unknown */
+  mintAuthority?: string | null;
+  freezeAuthority?: string | null;
+  /** Token-2022 extensions on the mint. */
+  extensions: string[];
+  rugcheck?: { score: number | null; risks: { name: string; level: string; description?: string }[] };
+  /** Plain-English findings, each naming its source. Empty = nothing flagged. */
+  flags: string[];
+};
+
+export type PriceSourceName = "jupiter" | "coingecko" | "geckoterminal" | "pegged";
+
+/** One transfer out of the victim's wallet, priced. */
+export type LossItem = {
+  signature: string;
+  to: string;
+  mint: string;
+  amount: number;
+  timestamp: number;
+  /** Value at the time of the transfer, if a historical price was found. */
+  usdAtTheft: number | null;
+  atSource: PriceSourceName | null;
+  usdNow: number | null;
+  nowSource: PriceSourceName | null;
+};
+
+export type TokenReport = {
+  tokens: Record<string, TokenRisk>;
+  loss: {
+    items: LossItem[];
+    /** Sum of items with a price at the time; `unpricedAtTheft` counts the rest. */
+    totalAtTheft: number;
+    unpricedAtTheft: number;
+    totalNow: number;
+    unpricedNow: number;
+  };
+};

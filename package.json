@@ -9,7 +9,8 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "labels:check": "node scripts/seed-labels.mts",
-    "labels:seed": "node --env-file-if-exists=.env.local scripts/seed-labels.mts --write"
+    "labels:seed": "node --env-file-if-exists=.env.local scripts/seed-labels.mts --write",
+    "programs:check": "node --env-file-if-exists=.env.local scripts/check-programs.mts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

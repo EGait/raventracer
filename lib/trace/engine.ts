@@ -3,6 +3,7 @@ import { DeadlineError, getTransactionsSince, type HeliusTx } from "@/lib/helius
 import { lookupLabels, TERMINAL_LABELS } from "@/lib/labels";
 import { isStable, SOL_MINT } from "@/lib/tokens";
 import { TRACE_CONFIG } from "./config";
+import { applyRules } from "./rules";
 import type { TraceEdge, TraceNode, TraceResult, TransferKind } from "./types";
 
 type Outflow = Omit<TraceEdge, "hop">;
@@ -123,6 +124,8 @@ export async function runTrace(victim: string, since?: number): Promise<TraceRes
       if (label) node.label = label;
       if (!node.isVictim && label && TERMINAL_LABELS.includes(label.labelType)) {
         node.stop = "labeled";
+      } else if (!node.isVictim && label?.origin === "program") {
+        node.stop = "program";
       } else if (hop === cfg.maxHops) {
         node.stop = "hop_limit";
       } else if (walletsVisited + toFetch.length >= cfg.maxWallets) {
@@ -218,6 +221,7 @@ export async function runTrace(victim: string, since?: number): Promise<TraceRes
   }
 
   edges.sort((a, b) => a.timestamp - b.timestamp);
+  applyRules(nodes, edges);
   const allNodes = [...nodes.values()];
   return {
     victim,

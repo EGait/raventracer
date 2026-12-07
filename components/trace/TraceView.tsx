@@ -7,7 +7,7 @@ import { solscanTx } from "@/lib/solana";
 import { formatAmount } from "@/lib/tokens";
 import type { TraceNode, TraceResult } from "@/lib/trace/types";
 import { FlowGraph } from "./FlowGraph";
-import { nodeTone, STOP_TEXT } from "./labels";
+import { labelText, nodeTone, STOP_TEXT } from "./labels";
 
 type State = { status: "loading" } | { status: "error"; message: string } | { status: "done"; trace: TraceResult };
 
@@ -64,6 +64,7 @@ export function TraceView({ wallet, since }: { wallet: string; since?: string })
 
   const { trace } = state;
   const exchanges = trace.endpoints.filter((n) => n.label?.labelType === "exchange");
+  const deposits = trace.nodes.filter((n) => n.hints?.some((h) => h.category === "exchange_deposit"));
 
   if (!trace.edges.length) {
     return (
@@ -120,6 +121,26 @@ export function TraceView({ wallet, since }: { wallet: string; since?: string })
             Report each deposit address below to that exchange&apos;s support or security team, with this trace link and
             the transaction signatures. Exchanges can freeze deposits, but only if they hear about it quickly.
           </p>
+          {deposits.length > 0 && (
+            <ul className="mt-3 space-y-2 text-sm">
+              {deposits.map((n) => {
+                const hint = n.hints!.find((h) => h.category === "exchange_deposit")!;
+                return (
+                  <li key={n.address}>
+                    <Address address={n.address} chars={6} /> received {receivedText(n)}.{" "}
+                    <span className="text-muted">
+                      Raven Tracer pattern: {hint.text} This is a guess from the transfers, not a confirmed label.{" "}
+                      {hint.evidence.slice(0, 3).map((sig, i) => (
+                        <a key={sig} href={solscanTx(sig)} target="_blank" rel="noreferrer" className="hover:text-accent">
+                          tx {i + 1} ↗{" "}
+                        </a>
+                      ))}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           <ul className="mt-3 space-y-1 text-sm">
             {exchanges.map((n) => (
               <li key={n.address}>
@@ -164,8 +185,10 @@ export function TraceView({ wallet, since }: { wallet: string; since?: string })
                     <td className="px-3 py-2">
                       {n.label ? (
                         <span style={{ color: tone.border }}>
-                          {n.label.origin === "watchlist" ? "Flagged" : n.label.name}{" "}
-                          <span className="text-muted">({n.label.reasonCodes.join(", ")})</span>
+                          {labelText(n)}{" "}
+                          {n.label.reasonCodes.length > 0 && (
+                            <span className="text-muted">({n.label.reasonCodes.join(", ")})</span>
+                          )}
                         </span>
                       ) : (
                         <span className="text-muted">Unlabeled</span>

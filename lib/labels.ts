@@ -1,4 +1,5 @@
 import "server-only";
+import { programLabel } from "@/lib/programs";
 import { supabaseAdmin } from "@/lib/supabase";
 import type { LabelType, WalletLabel } from "@/lib/trace/types";
 
@@ -6,13 +7,20 @@ import type { LabelType, WalletLabel } from "@/lib/trace/types";
 export const TERMINAL_LABELS: LabelType[] = ["exchange", "bridge", "mixer"];
 
 /**
- * Looks up curated labels and approved watchlist flags for a batch of addresses.
- * Returns an empty map until Supabase is configured. Labels win over watchlist.
+ * Looks up known programs, curated labels and approved watchlist flags for a batch of addresses.
+ * Programs come from a file in the repo and need no database; the rest wait for Supabase.
+ * Precedence: program > label > watchlist.
  */
 export async function lookupLabels(addresses: string[]): Promise<Map<string, WalletLabel>> {
   const out = new Map<string, WalletLabel>();
+  const programs = new Map<string, WalletLabel>();
+  for (const a of addresses) {
+    const p = programLabel(a);
+    if (p) programs.set(a, p);
+  }
+  addresses = addresses.filter((a) => !programs.has(a));
   if (!addresses.length || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    return out;
+    return programs;
   }
   const db = supabaseAdmin();
   const [labels, flags] = await Promise.all([
@@ -37,5 +45,6 @@ export async function lookupLabels(addresses: string[]): Promise<Map<string, Wal
       origin: "label",
     });
   }
+  for (const [a, p] of programs) out.set(a, p);
   return out;
 }

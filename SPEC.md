@@ -18,7 +18,7 @@ Same flow as SolanaFeed, arccrcl and rhoodchain.
 - Supabase (Postgres) for data
 - Helius for transaction history and webhooks
 - Discord webhooks for alerts (no bot in v1)
-- GitHub repo: EGait/ravenmark
+- GitHub repo: EGait/raventracer (renamed from ravenmark on 2026-12-07)
 - Custom domain: ravenmarksecurity.com, connected in Vercel
 - Vercel deploy from main, with preview deploys on PRs
 - GitHub Actions CI: typecheck, lint, build

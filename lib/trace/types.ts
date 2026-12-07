@@ -5,8 +5,17 @@ export type WalletLabel = {
   labelType: LabelType;
   reasonCodes: string[];
   sourceUrl?: string;
-  /** "label" = curated labels table, "watchlist" = approved community flag */
-  origin: "label" | "watchlist";
+  /** "label" = curated labels table, "watchlist" = approved community flag, "program" = known program list */
+  origin: "label" | "watchlist" | "program";
+};
+
+/** A pattern Raven Tracer spotted itself. Always shown as "looks like", never as a verdict. */
+export type TraceHint = {
+  source: "rules";
+  category: "exchange_deposit";
+  text: string;
+  /** Transaction signatures behind the hint. */
+  evidence: string[];
 };
 
 export type TransferKind = "SOL" | "SPL" | "NFT";
@@ -26,6 +35,7 @@ export type TraceEdge = {
 /** Why a branch stopped. */
 export type StopReason =
   | "labeled" // hit exchange / bridge / mixer
+  | "program" // a known program (DEX, launchpad, system): not a suspect
   | "hop_limit"
   | "no_outflows" // funds still sitting there (as far as we can see)
   | "busy_wallet" // so much activity it's probably a service; not followed
@@ -36,6 +46,7 @@ export type TraceNode = {
   address: string;
   hop: number;
   label?: WalletLabel;
+  hints?: TraceHint[];
   isVictim?: boolean;
   stop?: StopReason;
   /** total received from traced flow, per mint */

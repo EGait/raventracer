@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { isSolanaAddress } from "@/lib/solana";
+import { toWalletAddress } from "@/lib/walletInput";
 
 type Provider = { connect: () => Promise<{ publicKey: { toString(): string } }>; publicKey?: { toString(): string } | null };
 
@@ -21,17 +21,20 @@ export function MoneyForm() {
   const router = useRouter();
   const [wallet, setWallet] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const go = (addr: string) => router.push(`/money/${addr}`);
 
-  function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const addr = wallet.trim();
-    if (!isSolanaAddress(addr)) {
-      setError("That doesn't look like a Solana wallet address.");
+    setBusy(true);
+    const r = await toWalletAddress(wallet);
+    setBusy(false);
+    if ("error" in r) {
+      setError(r.error);
       return;
     }
-    go(addr);
+    go(r.address);
   }
 
   async function connect() {
@@ -65,13 +68,13 @@ export function MoneyForm() {
             setWallet(e.target.value);
             setError(null);
           }}
-          placeholder="Paste any wallet address"
+          placeholder="Wallet address or name.sol"
           autoComplete="off"
           spellCheck={false}
           className="flex-1 rounded-lg border border-border bg-surface px-4 py-3 font-mono text-sm outline-none focus:border-accent"
         />
-        <button type="submit" className="rounded-lg border border-border px-5 py-3 font-semibold hover:border-accent">
-          Show me
+        <button type="submit" disabled={busy} className="rounded-lg border border-border px-5 py-3 font-semibold hover:border-accent disabled:opacity-60">
+          {busy ? "Looking up…" : "Show me"}
         </button>
       </div>
       {error && <p className="mt-2 text-sm text-accent">{error}</p>}

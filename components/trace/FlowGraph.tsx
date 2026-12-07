@@ -42,7 +42,7 @@ const MINIMAP_COLOR: Record<string, string> = {
 };
 
 const LEGEND: [string, string][] = [
-  ["var(--tone-victim)", "Victim"],
+  ["var(--tone-victim)", "Starting wallet"],
   ["var(--tone-exchange)", "Exchange / likely deposit"],
   ["var(--tone-bridge)", "Bridge"],
   ["var(--tone-flagged)", "Flagged"],
@@ -138,7 +138,7 @@ function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
     const headers: Node[] = hops.map((h) => ({
       id: `header-${h}`,
       position: { x: h * COL_W, y: HEADER_Y },
-      data: { label: h === 0 ? "Victim" : `Hop ${h}` },
+      data: { label: h === 0 ? "Start" : `Hop ${h}` },
       draggable: false,
       selectable: false,
       connectable: false,
@@ -295,7 +295,7 @@ function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
         <Panel position="top-right">
           <div className="w-72 max-w-[80vw] rounded-lg border border-border bg-surface p-4 text-sm shadow-lg">
             <div className="flex items-start justify-between gap-2">
-              <p className="font-semibold">{sel.isVictim ? "Victim wallet" : `Hop ${sel.hop}`}</p>
+              <p className="font-semibold">{sel.isVictim ? "Starting wallet" : `Hop ${sel.hop}`}</p>
               <button type="button" onClick={() => setSelected(null)} className="text-muted hover:text-foreground" aria-label="Close details">
                 ✕
               </button>

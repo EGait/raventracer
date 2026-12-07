@@ -10,7 +10,13 @@ Ravens remember faces. Raven Tracer remembers where every coin went.
 
 Live: https://raventracer.vercel.app · Spec: [SPEC.md](SPEC.md)
 
-<!-- Screenshots: add 2-4 images to docs/ (money page summary, spending breakdown, holdings, a trace) and link them here. -->
+| Where your money went | Tracing funds out of a wallet |
+|---|---|
+| <img src="docs/screenshots/money.png" alt="Spending page: what the wallet is worth, what it spent by category, a day-by-day chart, and tokens bought" width="420"> | <img src="docs/screenshots/trace-summary.png" alt="Trace page: wallets reached, the exchange the funds reached, and the value sent out priced with CoinGecko" width="420"> |
+| **Flow graph:** click a wallet to see how the money reached it | **Token checks** with CoinGecko trust data |
+| <img src="docs/screenshots/trace-graph.png" alt="Flow graph with one wallet selected and its path highlighted" width="420"> | <img src="docs/screenshots/trace-token-checks.png" alt="Token checks: CoinGecko trust score, verified status and category, issuer powers, RugCheck warnings" width="420"> |
+
+The wallets in these screenshots are ordinary public Solana wallets picked for demonstration, not known victims or suspects. "Starting wallet" is simply where a trace begins.
 
 ## Hackathon entry: "Where's my money" (built from 1 Dec 2026)
 

@@ -19,7 +19,7 @@ export function labelText(n: TraceNode): string | undefined {
 }
 
 export function nodeTone(n: TraceNode): { border: string; tag?: string } {
-  if (n.isVictim) return { border: "var(--tone-victim)", tag: "Victim" };
+  if (n.isVictim) return { border: "var(--tone-victim)", tag: "Starting wallet" };
   switch (n.label?.labelType) {
     case "exchange":
       return { border: "var(--tone-exchange)", tag: n.label.name };

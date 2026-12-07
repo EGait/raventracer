@@ -1,3 +1,4 @@
+import { ExampleWallet } from "@/components/ExampleWallet";
 import { MoneyForm } from "@/components/MoneyForm";
 import { TraceForm } from "@/components/TraceForm";
 
@@ -12,15 +13,25 @@ export default function Home() {
       </p>
 
       <MoneyForm />
+      <ExampleWallet
+        address="oefbz5FYaNGp8VFYLKX5YBDBi7bvLNAd1tBhQR2eyaF"
+        href="/money/oefbz5FYaNGp8VFYLKX5YBDBi7bvLNAd1tBhQR2eyaF?days=90"
+        label="See its last 90 days"
+      />
 
       <section id="trace" className="mt-16 scroll-mt-6 rounded-lg border border-border bg-surface p-6">
         <p className="text-sm font-medium uppercase tracking-widest text-accent">Wallet drained?</p>
         <h2 className="mt-2 text-2xl font-bold">Ravens never forget a face.</h2>
         <p className="mt-2 text-muted">
           Paste a drained wallet. Raven Tracer follows the funds up to four hops, labels where they landed (exchange,
-          bridge, mixer, known drainer), and gives you a report you can post in your Discord.
+          bridge, mixer, known drainer), prices what was taken, and shows you which exchange to report it to.
         </p>
         <TraceForm />
+        <ExampleWallet
+          address="J3UHdzqU8q38SjDtFcprcrt9d8Fv8w2NxMbxkc8AAYLG"
+          href="/trace/J3UHdzqU8q38SjDtFcprcrt9d8Fv8w2NxMbxkc8AAYLG?since=1777334400"
+          label="Trace it from 28 Apr 2026"
+        />
       </section>
     </div>
   );

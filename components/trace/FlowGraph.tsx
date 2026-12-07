@@ -14,21 +14,22 @@ import {
   type Node,
 } from "@xyflow/react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Address } from "@/components/Address";
 import { shortAddress, solscanAccount } from "@/lib/solana";
 import { formatAmount } from "@/lib/tokens";
 import type { TraceNode, TraceResult } from "@/lib/trace/types";
 import { labelText, nodeTone, STOP_TEXT } from "./labels";
 
-const COL_W = 300;
-const ROW_H = 84;
+const COL_W = 340;
+const ROW_H = 80;
+const NODE_H = 64;
 /** Below this zoom the text gets hard to read, so the first view never starts smaller. */
 const READABLE_ZOOM = 0.75;
 /** Above this many arrows, amount labels show only on the selected wallet's path. */
 const MAX_LABELED_EDGES = 18;
-const NODE_W = 210;
-const HEADER_Y = -70;
+const NODE_W = 236;
+const HEADER_Y = -64;
 
 /** The mini-map draws plain SVG, which can't read CSS variables, so it gets fixed colors that work in both themes. */
 const MINIMAP_COLOR: Record<string, string> = {
@@ -102,17 +103,24 @@ function pathTo(address: string, trace: TraceResult, hopOf: (a: string) => numbe
     }
   }
   // Also light up where the selected wallet sent funds next.
-  for (const e of trace.edges) if (e.from === address && hopOf(e.to) > hopOf(e.from)) {
-    edges.add(`${e.from}|${e.to}`);
-    nodes.add(e.to);
-  }
+  for (const e of trace.edges)
+    if (e.from === address && hopOf(e.to) > hopOf(e.from)) {
+      edges.add(`${e.from}|${e.to}`);
+      nodes.add(e.to);
+    }
   return { nodes, edges };
 }
 
 function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
   const [selected, setSelected] = useState<string | null>(null);
   const { fitView, getZoom, setViewport } = useReactFlow();
-  const { pos, hops, tallest } = useMemo(() => layout(trace), [trace]);
+  const { pos, hops } = useMemo(() => layout(trace), [trace]);
+  const wrap = useRef<HTMLDivElement>(null);
+  const perHop = useMemo(() => {
+    const c = new Map<number, number>();
+    for (const n of trace.nodes) c.set(n.hop, (c.get(n.hop) ?? 0) + 1);
+    return c;
+  }, [trace]);
   const byAddr = useMemo(() => new Map(trace.nodes.map((n) => [n.address, n])), [trace]);
   const path = useMemo(
     () => (selected ? pathTo(selected, trace, (a) => byAddr.get(a)?.hop ?? 0) : null),
@@ -123,10 +131,13 @@ function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
   const readableView = useCallback(async () => {
     await fitView({ padding: 0.15, maxZoom: 1 });
     if (getZoom() < READABLE_ZOOM) {
-      // Anchor to the top-left so the column headings and the victim's side are in view; drag for the rest.
-      await setViewport({ x: 40, y: 20 - HEADER_Y * READABLE_ZOOM, zoom: READABLE_ZOOM }, { duration: 300 });
+      // Start from the top so the column headings are in view, centred if the columns fit across; drag for the rest.
+      const graphW = ((hops.length - 1) * COL_W + NODE_W) * READABLE_ZOOM;
+      const boxW = wrap.current?.clientWidth ?? 0;
+      const x = Math.max(40, (boxW - graphW) / 2);
+      await setViewport({ x, y: 24 - HEADER_Y * READABLE_ZOOM, zoom: READABLE_ZOOM }, { duration: 300 });
     }
-  }, [fitView, getZoom, setViewport]);
+  }, [fitView, getZoom, setViewport, hops.length]);
 
   // Re-frame on first load and whenever full screen opens or closes.
   useEffect(() => {
@@ -138,7 +149,9 @@ function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
     const headers: Node[] = hops.map((h) => ({
       id: `header-${h}`,
       position: { x: h * COL_W, y: HEADER_Y },
-      data: { label: h === 0 ? "Start" : `Hop ${h}` },
+      data: {
+        label: h === 0 ? "Start" : `Hop ${h} · ${perHop.get(h)} wallet${perHop.get(h) === 1 ? "" : "s"}`,
+      },
       draggable: false,
       selectable: false,
       connectable: false,
@@ -165,87 +178,136 @@ function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
         position: pos.get(n.address)!,
         data: {
           label: (
-            <div className="text-left leading-tight">
+            <div className="flex h-full flex-col justify-center text-left leading-tight">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[13px]">{shortAddress(n.address)}</span>
-                {n.stop && !n.isVictim && (
-                  <span className="text-[10px] text-muted" title={STOP_TEXT[n.stop]}>
-                    endpoint
+                <span className="font-mono text-[13px] font-medium">{shortAddress(n.address)}</span>
+                {tone.tag && (
+                  <span
+                    className="truncate rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
+                    style={{
+                      color: tone.border,
+                      background: `color-mix(in srgb, ${tone.border} 14%, transparent)`,
+                    }}
+                  >
+                    {tone.tag}
                   </span>
                 )}
               </div>
-              {tone.tag && (
-                <div className="mt-1 truncate text-[11px] font-semibold uppercase tracking-wide" style={{ color: tone.border }}>
-                  {tone.tag}
-                </div>
-              )}
-              {!n.isVictim && Object.keys(n.received).length > 0 && (
-                <div className="mt-1 truncate text-[11px] text-muted">{receivedSummary(n)}</div>
-              )}
+              <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-muted">
+                <span className="truncate font-medium text-foreground/80">
+                  {n.isVictim ? "Funds left from here" : receivedSummary(n)}
+                </span>
+                {n.stop && !n.isVictim && (
+                  <span className="shrink-0" title={STOP_TEXT[n.stop]}>
+                    {n.stop === "no_outflows" ? "still here" : "end"}
+                  </span>
+                )}
+              </div>
             </div>
           ),
         },
         draggable: false,
         connectable: false,
         style: {
-          background: "var(--surface)",
+          background: n.isVictim ? `color-mix(in srgb, ${tone.border} 8%, var(--surface))` : "var(--surface)",
           color: "var(--foreground)",
-          border: `${isSel ? 2.5 : 1.5}px solid ${tone.border}`,
-          boxShadow: isSel ? `0 0 0 4px color-mix(in srgb, ${tone.border} 25%, transparent)` : undefined,
+          border: `1px solid ${isSel ? tone.border : "var(--border)"}`,
+          borderLeft: `4px solid ${tone.border === "var(--border)" ? "var(--tone-neutral)" : tone.border}`,
+          boxShadow: isSel
+            ? `0 0 0 3px color-mix(in srgb, ${tone.border} 30%, transparent)`
+            : "0 1px 2px rgba(0,0,0,0.06), 0 2px 8px rgba(0,0,0,0.04)",
           borderRadius: 10,
           width: NODE_W,
-          padding: "8px 12px",
-          opacity: dim ? 0.3 : 1,
+          height: NODE_H,
+          padding: "0 12px",
+          opacity: dim ? 0.25 : 1,
           cursor: "pointer",
-          transition: "opacity 150ms",
+          transition: "opacity 150ms, box-shadow 150ms",
         },
         sourcePosition: "right" as Node["sourcePosition"],
         targetPosition: "left" as Node["targetPosition"],
       };
     });
     return [...headers, ...wallets];
-  }, [trace, pos, hops, path, selected]);
+  }, [trace, pos, hops, path, selected, perHop]);
 
   const edges: Edge[] = useMemo(() => {
     // Collapse repeated transfers between the same pair and token into one edge.
-    const agg = new Map<string, { from: string; to: string; mint: string; amount: number; count: number; nft: boolean }>();
+    const agg = new Map<
+      string,
+      {
+        from: string;
+        to: string;
+        mint: string;
+        amount: number;
+        count: number;
+        nft: boolean;
+      }
+    >();
     for (const e of trace.edges) {
       const k = `${e.from}|${e.to}|${e.mint}`;
-      const a = agg.get(k) ?? { from: e.from, to: e.to, mint: e.mint, amount: 0, count: 0, nft: e.kind === "NFT" };
+      const a = agg.get(k) ?? {
+        from: e.from,
+        to: e.to,
+        mint: e.mint,
+        amount: 0,
+        count: 0,
+        nft: e.kind === "NFT",
+      };
       a.amount += e.amount;
       a.count++;
       agg.set(k, a);
     }
     const labelAll = agg.size <= MAX_LABELED_EDGES;
     const hopOf = (a: string) => byAddr.get(a)?.hop ?? 0;
-    return [...agg.entries()].map(([k, a]) => {
-      const on = path?.edges.has(`${a.from}|${a.to}`);
-      const dim = path && !on;
-      // Funds going back to an earlier column (e.g. returned to the victim) draw faint and dashed.
+    return [...agg.entries()].flatMap(([k, a]) => {
+      // Funds going back to an earlier column (e.g. returned to the victim) only draw for the selected wallet.
       const backwards = hopOf(a.to) <= hopOf(a.from);
-      const color = on ? "var(--foreground)" : backwards ? "var(--muted)" : "var(--accent)";
-      const text = a.nft ? `NFT${a.count > 1 ? ` ×${a.count}` : ""}` : `${formatAmount(a.amount, a.mint)}${a.count > 1 ? ` (${a.count}×)` : ""}`;
-      return {
-        id: k,
-        source: a.from,
-        target: a.to,
-        label: labelAll || on ? text : undefined,
-        labelStyle: { fill: "var(--foreground)", fontSize: 11, fontWeight: 500 },
-        labelBgStyle: { fill: "var(--background)", fillOpacity: 0.9 },
-        labelBgPadding: [6, 3] as [number, number],
-        labelBgBorderRadius: 4,
-        style: {
-          stroke: color,
-          strokeWidth: on ? 2.5 : 1.5,
-          strokeDasharray: backwards && !on ? "5 5" : undefined,
-          opacity: dim ? 0.12 : backwards && !on ? 0.5 : 1,
+      if (backwards && selected !== a.from && selected !== a.to) return [];
+      const on = path?.edges.has(`${a.from}|${a.to}`) || (backwards && !!selected);
+      const dim = path && !on;
+      const target = byAddr.get(a.to);
+      const toneOf = target ? nodeTone(target).border : "var(--border)";
+      // Lines take the colour of where the money landed when that's notable (exchange, bridge, flagged).
+      const notable = toneOf !== "var(--border)" && toneOf !== "var(--tone-neutral)";
+      const color = on ? "var(--accent)" : notable ? toneOf : "var(--tone-neutral)";
+      const text = a.nft
+        ? `NFT${a.count > 1 ? ` ×${a.count}` : ""}`
+        : `${formatAmount(a.amount, a.mint)}${a.count > 1 ? ` (${a.count}×)` : ""}`;
+      return [
+        {
+          id: k,
+          source: a.from,
+          target: a.to,
+          type: "smoothstep",
+          pathOptions: { borderRadius: 14 },
+          label: labelAll || on ? text : undefined,
+          labelStyle: {
+            fill: "var(--foreground)",
+            fontSize: 11,
+            fontWeight: 500,
+          },
+          labelBgStyle: { fill: "var(--background)", fillOpacity: 0.9 },
+          labelBgPadding: [6, 3] as [number, number],
+          labelBgBorderRadius: 4,
+          style: {
+            stroke: color,
+            strokeWidth: on ? 2.5 : 1.5,
+            strokeDasharray: backwards ? "5 5" : undefined,
+            opacity: dim ? 0.1 : on ? 1 : notable ? 0.85 : 0.45,
+          },
+          labelShowBg: true,
+          zIndex: on ? 10 : 0,
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            color,
+            width: 14,
+            height: 14,
+          },
         },
-        labelShowBg: true,
-        zIndex: on ? 10 : 0,
-        markerEnd: { type: MarkerType.ArrowClosed, color, width: 18, height: 18 },
-      };
+      ];
     });
-  }, [trace, path, byAddr]);
+  }, [trace, path, byAddr, selected]);
 
   const onNodeClick = useCallback((_: unknown, node: Node) => {
     if (!node.id.startsWith("header-")) setSelected((s) => (s === node.id ? null : node.id));
@@ -257,81 +319,101 @@ function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
     : undefined;
 
   return (
-    <ReactFlow
-      nodes={nodes}
-      edges={edges}
-      onNodeClick={onNodeClick}
-      onPaneClick={() => setSelected(null)}
-      fitView
-      fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
-      minZoom={0.15}
-      maxZoom={2}
-      nodesConnectable={false}
-      nodesDraggable={false}
-      // Inline, the mouse wheel scrolls the page as usual; drag to move around, pinch or +/- to zoom.
-      // Full screen, the wheel (or trackpad) moves around the graph and ctrl/pinch zooms.
-      panOnDrag
-      panOnScroll={expanded}
-      zoomOnScroll={false}
-      zoomOnPinch
-      zoomOnDoubleClick
-      preventScrolling={expanded}
-      proOptions={{ hideAttribution: true }}
-    >
-      <Background color="var(--border)" gap={24} />
-      <Controls showInteractive={false} fitViewOptions={{ padding: 0.15, maxZoom: 1, duration: 300 }} />
-      {tallest * hops.length > 6 && (
-        <MiniMap
-          pannable
-          zoomable
-          nodeColor={(n) => (n.id.startsWith("header-") ? "transparent" : MINIMAP_COLOR[nodeTone(byAddr.get(n.id)!).border] ?? "#7c828c")}
-          nodeBorderRadius={6}
-          bgColor="rgba(127,127,127,0.08)"
-          maskColor="rgba(0,0,0,0.35)"
-          style={{ border: "1px solid var(--border)", borderRadius: 8 }}
-        />
-      )}
-      {sel && (
-        <Panel position="top-right">
-          <div className="w-72 max-w-[80vw] rounded-lg border border-border bg-surface p-4 text-sm shadow-lg">
-            <div className="flex items-start justify-between gap-2">
-              <p className="font-semibold">{sel.isVictim ? "Starting wallet" : `Hop ${sel.hop}`}</p>
-              <button type="button" onClick={() => setSelected(null)} className="text-muted hover:text-foreground" aria-label="Close details">
-                ✕
-              </button>
-            </div>
-            <div className="mt-2">
-              <Address address={sel.address} chars={6} />
-            </div>
-            {sel.label && <p className="mt-2" style={{ color: nodeTone(sel).border }}>{labelText(sel)}</p>}
-            {sel.hints?.map((h) => (
-              <p key={h.category} className="mt-2 text-muted">
-                Raven Tracer pattern: {h.text}
-              </p>
-            ))}
-            {!sel.isVictim && Object.keys(sel.received).length > 0 && (
-              <p className="mt-2">
-                <span className="text-muted">Received: </span>
-                {Object.entries(sel.received)
-                  .map(([m, a]) => formatAmount(a, m))
-                  .join(", ")}
-              </p>
-            )}
-            {sel.stop && !sel.isVictim && <p className="mt-2 text-muted">{STOP_TEXT[sel.stop]}</p>}
-            <div className="mt-3 flex flex-wrap gap-3 text-xs">
-              <a href={solscanAccount(sel.address)} target="_blank" rel="noreferrer" className="text-accent hover:underline">
-                Open in Solscan ↗
-              </a>
-              {!sel.isVictim && selSince && Number.isFinite(selSince) && (
-                <Link href={`/trace/${sel.address}?since=${selSince}`} className="text-accent hover:underline">
-                  Trace from this wallet →
-                </Link>
+    <div ref={wrap} className="h-full w-full">
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        onNodeClick={onNodeClick}
+        onPaneClick={() => setSelected(null)}
+        fitView
+        fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
+        minZoom={0.15}
+        maxZoom={2}
+        nodesConnectable={false}
+        nodesDraggable={false}
+        // Inline, the mouse wheel scrolls the page as usual; drag to move around, pinch or +/- to zoom.
+        // Full screen, the wheel (or trackpad) moves around the graph and ctrl/pinch zooms.
+        panOnDrag
+        panOnScroll={expanded}
+        zoomOnScroll={false}
+        zoomOnPinch
+        zoomOnDoubleClick
+        preventScrolling={expanded}
+        proOptions={{ hideAttribution: true }}
+      >
+        <Background color="var(--border)" gap={22} size={1.2} />
+        <Controls showInteractive={false} fitViewOptions={{ padding: 0.15, maxZoom: 1, duration: 300 }} />
+        {expanded && trace.nodes.length > 12 && (
+          <MiniMap
+            pannable
+            zoomable
+            nodeColor={(n) =>
+              n.id.startsWith("header-")
+                ? "transparent"
+                : (MINIMAP_COLOR[nodeTone(byAddr.get(n.id)!).border] ?? "#7c828c")
+            }
+            nodeBorderRadius={6}
+            bgColor="var(--surface)"
+            maskColor="rgba(127,127,127,0.12)"
+            style={{ border: "1px solid var(--border)", borderRadius: 8 }}
+          />
+        )}
+        {sel && (
+          <Panel position="top-right">
+            <div className="w-72 max-w-[80vw] rounded-lg border border-border bg-surface p-4 text-sm shadow-lg">
+              <div className="flex items-start justify-between gap-2">
+                <p className="font-semibold">{sel.isVictim ? "Starting wallet" : `Hop ${sel.hop}`}</p>
+                <button
+                  type="button"
+                  onClick={() => setSelected(null)}
+                  className="text-muted hover:text-foreground"
+                  aria-label="Close details"
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="mt-2">
+                <Address address={sel.address} chars={6} />
+              </div>
+              {sel.label && (
+                <p className="mt-2" style={{ color: nodeTone(sel).border }}>
+                  {labelText(sel)}
+                </p>
               )}
+              {sel.hints?.map((h) => (
+                <p key={h.category} className="mt-2 text-muted">
+                  Raven Tracer pattern: {h.text}
+                </p>
+              ))}
+              {!sel.isVictim && Object.keys(sel.received).length > 0 && (
+                <p className="mt-2">
+                  <span className="text-muted">Received: </span>
+                  {Object.entries(sel.received)
+                    .map(([m, a]) => formatAmount(a, m))
+                    .join(", ")}
+                </p>
+              )}
+              {sel.stop && !sel.isVictim && <p className="mt-2 text-muted">{STOP_TEXT[sel.stop]}</p>}
+              <div className="mt-3 flex flex-wrap gap-3 text-xs">
+                <a
+                  href={solscanAccount(sel.address)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-accent hover:underline"
+                >
+                  Open in Solscan ↗
+                </a>
+                {!sel.isVictim && selSince && Number.isFinite(selSince) && (
+                  <Link href={`/trace/${sel.address}?since=${selSince}`} className="text-accent hover:underline">
+                    Trace from this wallet →
+                  </Link>
+                )}
+              </div>
             </div>
-          </div>
-        </Panel>
-      )}
-    </ReactFlow>
+          </Panel>
+        )}
+      </ReactFlow>
+    </div>
   );
 }
 
@@ -404,11 +486,11 @@ export function FlowGraph({ trace }: { trace: TraceResult }) {
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
         {LEGEND.map(([color, text]) => (
           <span key={text} className="inline-flex items-center gap-1.5">
-            <span className="inline-block size-3 rounded-sm border-2" style={{ borderColor: color }} />
+            <span className="inline-block h-3 w-1 rounded-full" style={{ background: color }} />
             {text}
           </span>
         ))}
-        <span>Dashed lines: funds sent back to an earlier wallet.</span>
+        <span>Money sent back to an earlier wallet shows as a dashed line when you click it.</span>
       </div>
     </div>
   );

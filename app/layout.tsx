@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Logo } from "@/components/Logo";
+import { NavTabs } from "@/components/NavTabs";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import "./globals.css";
 
@@ -27,11 +28,6 @@ export const metadata: Metadata = {
 // Runs before paint: saved choice, else system preference, else dark.
 const themeScript = `try{var t=localStorage.getItem("theme");if(t!=="light"&&t!=="dark")t="light";document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="light"}`;
 
-const nav = [
-  { href: "/#money", label: "Spending", short: "Spending" },
-  { href: "/#trace", label: "Trace stolen funds", short: "Trace" },
-];
-
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -50,12 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Logo />
             </Link>
             <nav className="flex items-center gap-4 text-sm text-muted sm:gap-5">
-              {nav.map((n) => (
-                <Link key={n.href} href={n.href} className="whitespace-nowrap hover:text-foreground">
-                  <span className="sm:hidden">{n.short}</span>
-                  <span className="hidden sm:inline">{n.label}</span>
-                </Link>
-              ))}
+              <NavTabs />
               <ThemeToggle />
             </nav>
           </div>

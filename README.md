@@ -2,7 +2,7 @@
 
 # Raven Tracer
 
-See where your Solana money goes. Paste any wallet (or connect yours) and Raven Tracer shows what it's worth, what you spent the most on, who you paid, and which of your tokens are junk you can't actually sell. In plain English, no spreadsheets.
+See where your Solana money goes. Paste any wallet address or .sol name and Raven Tracer shows what it's worth, what you spent the most on, who you paid, and which of your tokens are junk you can't actually sell. In plain English, no spreadsheets.
 
 If money left that you didn't send, the same site traces where the stolen funds went and which exchange they reached, so you know who to report it to.
 
@@ -44,7 +44,7 @@ Raven Tracer started on 30 Nov 2026 as a stolen-funds tracer. Everything below w
   - **Junk tokens called out.** Tokens whose pools hold under $5,000 of liquidity can't realistically be sold, so they're flagged and left out of the total instead of inflating it. Airdropped spam lands here.
   - **Where the money went.** Every outgoing transaction is valued at the SOL price at the hour it happened and sorted into plain buckets: buying tokens, NFTs, exchanges, staking & DeFi, apps, network fees, and wallets we don't recognize. For token buys it shows what you bought, and whether you still hold it or sold it.
   - **Who you paid, your biggest payments, and a day-by-day chart.**
-  - **Connect wallet** (Phantom, Solflare, Backpack) to fill in your own address. Read-only: Raven Tracer never asks you to sign anything.
+  - **No wallet needed.** You paste an address; Raven Tracer never connects to a wallet or asks you to sign anything.
 - **Tracer additions, built 7 Dec 2026.** The tracer's core (follow transfers hop by hop, stop at exchanges) predates 1 Dec; these parts are new:
   - **Estimated value sent out.** Every transfer out of the traced wallet is priced at the hour it happened, using CoinGecko's price history, or the token's top-pool hourly candles for tokens CoinGecko doesn't list. Today's value of the same tokens comes from CoinGecko's current onchain prices.
   - **Token checks.** For each token that moved: CoinGecko's token info (trust score, verified status, category such as "Tokenized Stocks", holder count, top-10 share, honeypot check), plus what the issuer can still do, read from the chain (mint more, freeze, take tokens, pause, transfer hooks and fees), plus RugCheck's danger-level warnings. Shown as warning signs, not verdicts.
@@ -86,7 +86,6 @@ Wallet data comes straight from Solana mainnet through Helius (`lib/helius.ts`):
 - **Exchanges:** recipients are checked against a table of exchange addresses, each with a published source (see [Labels](#labels)).
 - **Token mints:** `getMultipleAccounts` reads each traced token's mint and freeze authority and its Token-2022 extensions, and DAS `getAssetBatch` gives names and symbols.
 - **Programs:** every ID in `lib/trace/programs.json` is checked to be an executable program on mainnet (`npm run programs:check`).
-- **Connect wallet:** uses the wallet's injected provider only to read the public key.
 - **`.sol` names:** resolved to the owning wallet through the Solana Name Service's public SDK proxy (`lib/sns.ts`), cached for an hour.
 
 ## Tracing stolen funds

@@ -56,8 +56,25 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 
         <footer className="border-t border-border">
           <div className="mx-auto max-w-5xl px-4 py-6 text-sm text-muted">
-            Raven Tracer is an independent tool. It only reads public blockchain data. We never ask for seed phrases or private keys, and we never
-            charge to recover funds.
+            <p>
+              Raven Tracer is an independent tool. It only reads public blockchain data. We never ask for seed phrases or private keys, and we never
+              charge to recover funds.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+              <span>© 2026 Raven Tracer</span>
+              <Link href="/privacy" className="hover:text-foreground">
+                Privacy
+              </Link>
+              <Link href="/terms" className="hover:text-foreground">
+                Terms
+              </Link>
+              <a href="https://github.com/EGait/raventracer" className="hover:text-foreground">
+                GitHub
+              </a>
+              <a href="https://www.coingecko.com" className="hover:text-foreground">
+                Price data by CoinGecko
+              </a>
+            </div>
           </div>
         </footer>
       </body>

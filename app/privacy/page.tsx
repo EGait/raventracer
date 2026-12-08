@@ -1,0 +1,69 @@
+import type { Metadata } from "next";
+import { LegalPage } from "@/components/LegalPage";
+
+export const metadata: Metadata = { title: "Privacy policy" };
+
+export default function Privacy() {
+  return (
+    <LegalPage title="Privacy policy" updated="8 December 2026">
+      <p>
+        Raven Tracer reads public Solana blockchain data. It has no accounts, never connects to your wallet, and never
+        asks you to sign anything. This page explains what happens to what you type in.
+      </p>
+
+      <h2>What we collect</h2>
+      <ul>
+        <li>
+          <strong>Wallet addresses and .sol names you look up.</strong> They go to our server so it can fetch that
+          wallet&apos;s public transactions, balances and prices. Wallet addresses are public on the blockchain, but a
+          lookup can still say something about you, so only look up wallets you&apos;re comfortable sharing with the
+          services below.
+        </li>
+        <li>
+          <strong>Your light/dark theme choice,</strong> saved in your browser&apos;s local storage. It never leaves your
+          device.
+        </li>
+      </ul>
+      <p>
+        We don&apos;t use cookies, analytics, ads or trackers, and we don&apos;t ask for your name, email, seed phrase or
+        private keys. Never type a seed phrase or private key into any website.
+      </p>
+
+      <h2>Who else sees a lookup</h2>
+      <p>To answer a lookup, our server sends the address (or the tokens it holds) to these services:</p>
+      <ul>
+        <li>
+          <a href="https://www.helius.dev/privacy-policy">Helius</a>: transactions, balances and token details.
+        </li>
+        <li>
+          <a href="https://www.coingecko.com/en/privacy">CoinGecko</a>: token prices and token info.
+        </li>
+        <li>
+          <a href="https://rugcheck.xyz">RugCheck</a> and <a href="https://jup.ag">Jupiter</a>: token risk checks and
+          prices.
+        </li>
+        <li>
+          <a href="https://sns.id">Solana Name Service</a>: turning a .sol name into a wallet address.
+        </li>
+      </ul>
+      <p>
+        The site is hosted on <a href="https://vercel.com/legal/privacy-policy">Vercel</a>, which keeps standard server
+        logs (such as IP address, browser and the page requested). Fetched results are cached in our{" "}
+        <a href="https://supabase.com/privacy">Supabase</a> database so repeat lookups are faster and use fewer API calls.
+        The cache holds blockchain data and the addresses it belongs to, not anything about you.
+      </p>
+
+      <h2>What we never do</h2>
+      <ul>
+        <li>Sell or share your lookups for advertising.</li>
+        <li>Ask you to connect a wallet, sign a message or pay to recover funds.</li>
+      </ul>
+
+      <h2>Changes and contact</h2>
+      <p>
+        If this policy changes, we&apos;ll update this page and the date above. Questions:{" "}
+        <a href="https://github.com/EGait/raventracer/issues">open an issue on GitHub</a>.
+      </p>
+    </LegalPage>
+  );
+}

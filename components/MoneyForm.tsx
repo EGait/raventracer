@@ -25,8 +25,8 @@ export function MoneyForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="mt-6">
-      <div className="flex flex-col gap-2 sm:flex-row">
+    <form onSubmit={onSubmit} className="@container mt-6">
+      <div className="flex flex-col gap-2 @md:flex-row">
         <label htmlFor="money-wallet" className="sr-only">
           Wallet address
         </label>

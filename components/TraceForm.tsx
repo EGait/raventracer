@@ -24,11 +24,11 @@ export function TraceForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="mt-8">
+    <form onSubmit={onSubmit} className="@container mt-6">
       <label htmlFor="wallet" className="sr-only">
         Drained wallet address
       </label>
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="flex flex-col gap-2 @md:flex-row">
         <input
           id="wallet"
           value={wallet}
@@ -36,7 +36,7 @@ export function TraceForm() {
             setWallet(e.target.value);
             setError(null);
           }}
-          placeholder="Drained wallet address or name.sol"
+          placeholder="Drained wallet or name.sol"
           autoComplete="off"
           spellCheck={false}
           className="flex-1 rounded-lg border border-border bg-surface px-4 py-3 font-mono text-sm outline-none focus:border-accent"

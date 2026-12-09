@@ -62,6 +62,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
               <span>© 2026 Raven Tracer</span>
+              <Link href="/report" className="hover:text-foreground">
+                Personal report (soon)
+              </Link>
               <Link href="/privacy" className="hover:text-foreground">
                 Privacy
               </Link>

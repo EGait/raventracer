@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { ExampleWallet } from "@/components/ExampleWallet";
 import { MoneyForm } from "@/components/MoneyForm";
@@ -61,6 +62,12 @@ function TraceFeature({ variant }: { variant: Variant }) {
         href="/trace/J3UHdzqU8q38SjDtFcprcrt9d8Fv8w2NxMbxkc8AAYLG?since=1777334400"
         label="Trace it from 28 Apr 2026"
       />
+      <p className="mt-3 text-sm text-muted">
+        Want it written up for an exchange or the police?{" "}
+        <Link href="/report" className="font-medium text-accent hover:underline">
+          Personal report, coming soon →
+        </Link>
+      </p>
     </Feature>
   );
 }

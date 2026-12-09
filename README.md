@@ -121,6 +121,7 @@ Reason codes: `DR01` funds direct from a confirmed victim · `DR02` within 2 hop
 ## Coming next
 
 - **Ask for a human review.** A free request form at the end of a trace, for when the automatic trace isn't enough. It will never ask for a fee, a seed phrase or a wallet signature.
+- **Personal scam report (paid).** A written report on a drained wallet: where the funds went, linked wallets, known scam labels and who to report it to. Paid in USDC on Solana (wallet or Solana Pay QR); the only thing you sign is the payment. Information only: it never promises to recover funds. The free trace stays free. Preview page: [/report](https://raventracer.vercel.app/report).
 - **More exchange labels.** Exchange main wallets learned from their known deposit addresses, so deposit addresses that aren't in any published list can still be recognised.
 - **Fresh-wallet check.** Flag wallets created minutes before they received stolen funds, and wallets that share a funder.
 

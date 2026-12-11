@@ -62,13 +62,27 @@ function TraceFeature({ variant }: { variant: Variant }) {
         href="/trace/J3UHdzqU8q38SjDtFcprcrt9d8Fv8w2NxMbxkc8AAYLG?since=1777334400"
         label="Trace it from 28 Apr 2026"
       />
-      <p className="mt-3 text-sm text-muted">
-        Want it written up for an exchange or the police?{" "}
-        <Link href="/report" className="font-medium text-accent hover:underline">
-          Personal report, coming soon →
-        </Link>
-      </p>
     </Feature>
+  );
+}
+
+/** A full-width strip pointing at the paid report preview, kept out of the free tools' cards. */
+function ReportTeaser() {
+  return (
+    <Link
+      href="/report"
+      className="group mt-6 flex flex-col gap-3 rounded-xl border border-accent/30 bg-accent/5 p-5 transition-colors hover:border-accent/60 sm:flex-row sm:items-center sm:justify-between sm:px-8"
+    >
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+        <span className="w-fit rounded-full border border-accent/40 bg-accent/10 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-accent">
+          Coming soon
+        </span>
+        <p className="text-muted">
+          <span className="font-semibold text-foreground">Personal report.</span> Your trace written up for an exchange or the police.
+        </p>
+      </div>
+      <span className="shrink-0 font-medium text-accent group-hover:underline">See what&apos;s in it →</span>
+    </Link>
   );
 }
 
@@ -87,6 +101,7 @@ function BothFeatures() {
         <MoneyFeature variant="card" />
         <TraceFeature variant="card" />
       </div>
+      <ReportTeaser />
     </div>
   );
 }
@@ -97,7 +112,16 @@ async function SelectedTab({ searchParams }: Pick<PageProps<"/">, "searchParams"
   if (!tab) return <BothFeatures />;
   return (
     <div className="mx-auto max-w-3xl px-4 py-20">
-      {tab === "money" ? <MoneyFeature variant="page" /> : <TraceFeature variant="page" />}
+      {tab === "money" ? (
+        <MoneyFeature variant="page" />
+      ) : (
+        <>
+          <TraceFeature variant="page" />
+          <div className="mt-10">
+            <ReportTeaser />
+          </div>
+        </>
+      )}
     </div>
   );
 }

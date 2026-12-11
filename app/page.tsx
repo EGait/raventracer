@@ -17,7 +17,15 @@ function Feature({ variant, eyebrow, title, blurb, children }: {
 }) {
   const card = variant === "card";
   return (
-    <section className={card ? "flex flex-col rounded-xl border border-border bg-surface p-6 sm:p-8" : undefined}>
+    // Side by side, each card spans 4 rows of a shared subgrid (eyebrow, title, blurb, form),
+    // so the inputs and buttons in both cards start at the same height.
+    <section
+      className={
+        card
+          ? "flex flex-col rounded-xl border border-border bg-surface p-6 sm:p-8 md:row-span-4 md:grid md:grid-rows-subgrid md:gap-0"
+          : undefined
+      }
+    >
       <p className="text-sm font-medium uppercase tracking-widest text-accent">{eyebrow}</p>
       {card ? (
         <h2 className="mt-2 text-2xl font-bold tracking-tight">{title}</h2>
@@ -29,8 +37,7 @@ function Feature({ variant, eyebrow, title, blurb, children }: {
         {/* The home page intro already says this once for both cards. */}
         {!card && " Download the result as a PDF or CSV."}
       </p>
-      {/* In a card, push the form to the bottom so both cards end level. */}
-      <div className={card ? "mt-auto" : undefined}>{children}</div>
+      <div>{children}</div>
     </section>
   );
 }

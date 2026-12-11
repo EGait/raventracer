@@ -25,7 +25,7 @@ export function TraceForm() {
 
   return (
     <form onSubmit={onSubmit} className="@container mt-6">
-      <label htmlFor="wallet" className="sr-only">
+      <label htmlFor="wallet" className="mb-2 block text-sm font-semibold">
         Drained wallet address
       </label>
       <div className="flex flex-col gap-2 @md:flex-row">
@@ -39,7 +39,7 @@ export function TraceForm() {
           placeholder="Drained wallet or name.sol"
           autoComplete="off"
           spellCheck={false}
-          className="flex-1 rounded-lg border border-border bg-surface px-4 py-3 font-mono text-sm outline-none focus:border-accent"
+          className="flex-1 rounded-lg border-2 border-muted/40 bg-background px-4 py-3 font-mono text-base outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/30"
         />
         <button type="submit" disabled={busy} className="rounded-lg bg-accent px-6 py-3 font-semibold text-white hover:opacity-90 disabled:opacity-60">
           {busy ? "Looking up…" : "Trace funds"}

@@ -2,7 +2,7 @@
 
 # Raven Tracer
 
-See where your Solana money goes. Paste any wallet address or .sol name and Raven Tracer shows what it's worth, what you spent the most on, who you paid, and which of your tokens are junk you can't actually sell. In plain English, no spreadsheets.
+See where your Solana money goes. Paste any wallet address or .sol name and Raven Tracer shows what it's worth, what you spent the most on, who you paid, and which of your tokens are junk you can't actually sell. In plain English, no spreadsheets, and you can download any result as a PDF or CSV.
 
 If money left that you didn't send, the same site traces where the stolen funds went and which exchange they reached, so you know who to report it to.
 
@@ -57,6 +57,16 @@ Raven Tracer started on 30 Nov 2026 as a stolen-funds tracer. Everything below w
 - The site was renamed from "Ravenmark Security" to "Raven Tracer" to cover both tools.
 
 Code: `lib/coingecko.ts`, `lib/money/*`, `components/money/*`, `app/api/money/route.ts`, `app/money/[wallet]/page.tsx`; for the tracer additions, `lib/prices.ts`, `lib/tokenRisk.ts`, `lib/programs.ts`, `lib/trace/programs.json`, `lib/trace/rules.ts`, `app/api/trace/tokens/route.ts`, `components/trace/*`.
+
+### Since submission (8–11 Dec 2026)
+
+The entry was submitted on 7 Dec. These changes came after it:
+
+- **Download PDF and CSV.** Spending and Trace results each have a "Download PDF" button (a clean, printable report you save as a PDF, ready to send to an exchange) and a "Download CSV" button (every row, for a spreadsheet). Both are built in the browser; nothing extra is sent to a server. Code: `lib/export/*`, `components/DownloadButtons.tsx`.
+- **New home page.** A short intro, then Spending and Trace as two equal cards side by side, with their address boxes lined up and clearly labelled. The header's Spending and Trace links open each tool on its own (`/?tab=money`, `/?tab=trace`).
+- **No wallet connection at all.** The old "Connect wallet" button was removed; every tool works from a pasted address or `.sol` name.
+- **Privacy policy and terms** (`/privacy`, `/terms`), plus a footer with CoinGecko attribution.
+- **Personal report preview** at [/report](https://raventracer.vercel.app/report): a "coming soon" page describing the paid report (see [Coming next](#coming-next)). It takes no payments and collects no data.
 
 ## How the CoinGecko API is used
 

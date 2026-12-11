@@ -24,8 +24,13 @@ function Feature({ variant, eyebrow, title, blurb, children }: {
       ) : (
         <h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">{title}</h1>
       )}
-      <p className={card ? "mt-2 text-muted" : "mt-4 text-lg text-muted"}>{blurb}</p>
-      {children}
+      <p className={card ? "mt-2 text-muted" : "mt-4 text-lg text-muted"}>
+        {blurb}
+        {/* The home page intro already says this once for both cards. */}
+        {!card && " Download the result as a PDF or CSV."}
+      </p>
+      {/* In a card, push the form to the bottom so both cards end level. */}
+      <div className={card ? "mt-auto" : undefined}>{children}</div>
     </section>
   );
 }
@@ -36,7 +41,7 @@ function MoneyFeature({ variant }: { variant: Variant }) {
       variant={variant}
       eyebrow={variant === "card" ? "Your spending" : "For any Solana wallet"}
       title="Know where your money goes."
-      blurb="See what your wallet is worth, what you spent the most on, and which tokens are junk you can't sell. In plain English, and you can download it as a PDF or CSV."
+      blurb="See what your wallet is worth, what you spent the most on, and which tokens are junk you can't sell. In plain English."
     >
       <MoneyForm />
       <ExampleWallet
@@ -54,7 +59,7 @@ function TraceFeature({ variant }: { variant: Variant }) {
       variant={variant}
       eyebrow="Wallet drained?"
       title="Ravens never forget a face."
-      blurb="Paste a drained wallet. Raven Tracer follows the funds up to four hops, labels where they landed (exchange, bridge, mixer, known drainer), prices what was taken, and shows you which exchange to report it to. Download it as a PDF to send them, or a CSV of every transfer."
+      blurb="Paste a drained wallet. Raven Tracer follows the funds up to four hops, labels where they landed (exchange, bridge, mixer, known drainer), and shows you which exchange to report it to."
     >
       <TraceForm />
       <ExampleWallet

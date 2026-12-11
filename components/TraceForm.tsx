@@ -47,7 +47,7 @@ export function TraceForm() {
       </div>
       {error && <p className="mt-2 text-sm text-accent">{error}</p>}
       <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted">
-        <label htmlFor="since">Drain happened on or after</label>
+        <label htmlFor="since">Drain happened on or after (optional)</label>
         <input
           id="since"
           type="date"
@@ -55,7 +55,6 @@ export function TraceForm() {
           onChange={(e) => setSince(e.target.value)}
           className="rounded-md border border-border bg-surface px-2 py-1 text-foreground"
         />
-        <span>(optional, defaults to the last 7 days)</span>
       </div>
       <p className="mt-2 text-xs text-muted">Public address only. Never paste a seed phrase or private key anywhere.</p>
     </form>

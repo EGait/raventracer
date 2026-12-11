@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { Address } from "@/components/Address";
+import { DownloadButtons } from "@/components/DownloadButtons";
 import { SinceControls } from "@/components/SinceControls";
+import { traceCsv, traceHtml } from "@/lib/export/trace";
 import { solscanTx } from "@/lib/solana";
 import { formatAmount } from "@/lib/tokens";
 import type { TraceNode, TraceResult } from "@/lib/trace/types";
@@ -71,11 +73,21 @@ function TraceBody({ trace }: { trace: TraceResult }) {
   const tokenState = useTokenReport(trace);
   const exchanges = trace.endpoints.filter((n) => n.label?.labelType === "exchange");
   const deposits = trace.nodes.filter((n) => n.hints?.some((h) => h.category === "exchange_deposit"));
+  const report = tokenState.status === "done" ? tokenState.report : null;
+  const download = (
+    <DownloadButtons
+      filename={`raventracer-trace-${trace.victim.slice(0, 6)}-${new Date(trace.since * 1000).toISOString().slice(0, 10)}`}
+      csv={() => traceCsv(trace, report)}
+      html={() => traceHtml(trace, report, window.location.href)}
+      note={tokenState.status === "loading" ? "Dollar values are still loading; wait for them to include them." : undefined}
+    />
+  );
 
   if (!trace.edges.length) {
     return (
       <>
-      <div className="mt-10 rounded-lg border border-border bg-surface p-6">
+      <div className="mt-8">{download}</div>
+      <div className="mt-4 rounded-lg border border-border bg-surface p-6">
         <p className="font-semibold">No outgoing transfers found since {fmtTime(trace.since)}.</p>
         <p className="mt-1 text-sm text-muted">
           If the drain happened before that, search further back. Transfers below the dust threshold and swaps inside
@@ -90,6 +102,7 @@ function TraceBody({ trace }: { trace: TraceResult }) {
 
   return (
     <div className="mt-8 space-y-10">
+      <div className="mb-4">{download}</div>
       <section>
         <h2 className="text-lg font-semibold">Flow graph</h2>
         <p className="mb-3 text-sm text-muted">Columns are hops from the starting wallet. Click any wallet to highlight how the money reached it.</p>

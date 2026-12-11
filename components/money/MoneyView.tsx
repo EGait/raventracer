@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Address } from "@/components/Address";
+import { DownloadButtons } from "@/components/DownloadButtons";
+import { moneyCsv, moneyHtml } from "@/lib/export/money";
 import { solscanTx } from "@/lib/solana";
 import type { CategoryId, Holding, MoneyResult } from "@/lib/money/types";
 import { DailyChart } from "./DailyChart";
@@ -72,6 +74,13 @@ function Report({ data }: { data: MoneyResult }) {
 
   return (
     <div className="mt-8 space-y-10">
+      <div className="mb-4 flex justify-end">
+        <DownloadButtons
+          filename={`raventracer-spending-${data.wallet.slice(0, 6)}-${data.days}d`}
+          csv={() => moneyCsv(data)}
+          html={() => moneyHtml(data, window.location.href)}
+        />
+      </div>
       {/* Headline in plain English */}
       <section className="grid gap-4 sm:grid-cols-2">
         <div className="rounded-lg border border-border bg-surface p-6">

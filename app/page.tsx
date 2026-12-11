@@ -36,7 +36,7 @@ function MoneyFeature({ variant }: { variant: Variant }) {
       variant={variant}
       eyebrow={variant === "card" ? "Your spending" : "For any Solana wallet"}
       title="Know where your money goes."
-      blurb="See what your wallet is worth, what you spent the most on, and which tokens are junk you can't sell. In plain English, no spreadsheets."
+      blurb="See what your wallet is worth, what you spent the most on, and which tokens are junk you can't sell. In plain English, and you can download it as a PDF or CSV."
     >
       <MoneyForm />
       <ExampleWallet
@@ -54,7 +54,7 @@ function TraceFeature({ variant }: { variant: Variant }) {
       variant={variant}
       eyebrow="Wallet drained?"
       title="Ravens never forget a face."
-      blurb="Paste a drained wallet. Raven Tracer follows the funds up to four hops, labels where they landed (exchange, bridge, mixer, known drainer), prices what was taken, and shows you which exchange to report it to."
+      blurb="Paste a drained wallet. Raven Tracer follows the funds up to four hops, labels where they landed (exchange, bridge, mixer, known drainer), prices what was taken, and shows you which exchange to report it to. Download it as a PDF to send them, or a CSV of every transfer."
     >
       <TraceForm />
       <ExampleWallet
@@ -94,7 +94,7 @@ function BothFeatures() {
         <p className="text-sm font-medium uppercase tracking-widest text-accent">For any Solana wallet</p>
         <h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">See where Solana money goes. Yours, or stolen.</h1>
         <p className="mt-4 text-lg text-muted">
-          Two free tools. Paste any wallet address or .sol name; no wallet connection, nothing to sign.
+          Two free tools. Paste any wallet address or .sol name; no wallet connection, nothing to sign. Download any result as a PDF or CSV.
         </p>
       </div>
       <div className="mt-10 grid gap-6 md:grid-cols-2">

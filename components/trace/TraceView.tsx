@@ -4,13 +4,14 @@ import { useEffect, useState } from "react";
 import { Address } from "@/components/Address";
 import { DownloadButtons } from "@/components/DownloadButtons";
 import { SinceControls } from "@/components/SinceControls";
+import { addressUrl } from "@/lib/bridges/chains";
 import { traceCsv, traceHtml } from "@/lib/export/trace";
 import { solscanTx } from "@/lib/solana";
 import { formatAmount } from "@/lib/tokens";
 import type { TraceNode, TraceResult } from "@/lib/trace/types";
 import { FlowGraph } from "./FlowGraph";
 import { LossSection, TokenChecks, useTokenReport } from "./TokenReport";
-import { labelText, nodeTone, STOP_TEXT } from "./labels";
+import { handoffRoute, handoffStatus, labelText, nodeTone, STOP_TEXT, traceHandoffs } from "./labels";
 
 type State = { status: "loading" } | { status: "error"; message: string } | { status: "done"; trace: TraceResult };
 
@@ -73,6 +74,12 @@ function TraceBody({ trace }: { trace: TraceResult }) {
   const tokenState = useTokenReport(trace);
   const exchanges = trace.endpoints.filter((n) => n.label?.labelType === "exchange");
   const deposits = trace.nodes.filter((n) => n.hints?.some((h) => h.category === "exchange_deposit"));
+  const handoffs = traceHandoffs(trace);
+  /** Transfers and bridge exits, in time order. */
+  const timeline: ({ t: number; e: TraceResult["edges"][number] } | { t: number; bridge: (typeof handoffs)[number] })[] = [
+    ...trace.edges.map((e) => ({ t: e.timestamp, e })),
+    ...handoffs.map((b) => ({ t: b.h.timestamp, bridge: b })),
+  ].sort((a, b) => a.t - b.t);
   const report = tokenState.status === "done" ? tokenState.report : null;
   const download = (
     <DownloadButtons
@@ -83,7 +90,7 @@ function TraceBody({ trace }: { trace: TraceResult }) {
     />
   );
 
-  if (!trace.edges.length) {
+  if (!trace.edges.length && !handoffs.length) {
     return (
       <>
       <div className="mt-8">{download}</div>
@@ -113,7 +120,7 @@ function TraceBody({ trace }: { trace: TraceResult }) {
         {[
           ["Transfers traced", trace.edges.length],
           ["Wallets reached", trace.nodes.length - 1],
-          ["Endpoints", trace.endpoints.length],
+          ["Endpoints", trace.endpoints.length + handoffs.length],
           ["Since", fmtTime(trace.since)],
         ].map(([k, v]) => (
           <div key={k} className="rounded-lg border border-border bg-surface p-3">
@@ -185,6 +192,13 @@ function TraceBody({ trace }: { trace: TraceResult }) {
           &quot;Unlabeled&quot; means we can&apos;t identify the wallet, not that it&apos;s safe. It may be an exchange deposit
           address we don&apos;t know about yet: open it in a block explorer to check before ruling it out.
         </p>
+        {handoffs.length > 0 && (
+          <p className="mt-2 text-sm text-muted">
+            Some funds left Solana through a bridge. The rows with a chain name show where the bridge says they went,
+            looked up from the bridge&apos;s own records. Raven Tracer doesn&apos;t follow them on that chain yet: open
+            the address in that chain&apos;s explorer to see what happened next.
+          </p>
+        )}
         <div className="mt-3 overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="bg-surface text-left text-muted">
@@ -220,6 +234,36 @@ function TraceBody({ trace }: { trace: TraceResult }) {
                   </tr>
                 );
               })}
+              {handoffs.map(({ from, h }) => (
+                <tr key={`${h.srcSignature}:${from.address}`} className="border-t border-border">
+                  <td className="px-3 py-2">
+                    {h.dest ? (
+                      <Address address={h.dest.address} chars={6} href={addressUrl(h.dest.chain, h.dest.address) ?? null} />
+                    ) : (
+                      <span className="text-muted">Not known yet</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2">{from.hop + 1}</td>
+                  <td className="px-3 py-2" style={{ color: "var(--tone-bridge)" }}>
+                    {handoffRoute(h)}
+                  </td>
+                  <td className="px-3 py-2">{formatAmount(h.amount, h.mint)} sent</td>
+                  <td className="px-3 py-2 text-muted">
+                    {handoffStatus(h)}
+                    {h.resolvedBy && <> · via {h.resolvedBy}</>}
+                    <span className="ml-1 whitespace-nowrap">
+                      <a href={solscanTx(h.srcSignature)} target="_blank" rel="noreferrer" className="hover:text-accent">
+                        Solana tx ↗
+                      </a>
+                      {h.explorerUrl && (
+                        <a href={h.explorerUrl} target="_blank" rel="noreferrer" className="ml-2 hover:text-accent">
+                          {h.dest?.chain ?? "Destination"} tx ↗
+                        </a>
+                      )}
+                    </span>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
@@ -228,19 +272,41 @@ function TraceBody({ trace }: { trace: TraceResult }) {
       <section>
         <h2 className="text-lg font-semibold">Timeline</h2>
         <ol className="mt-3 space-y-2">
-          {trace.edges.map((e) => (
-            <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm">
-              <span className="text-muted">{fmtTime(e.timestamp)}</span>
-              <span className="rounded bg-background px-1.5 text-xs text-muted">hop {e.hop}</span>
-              <Address address={e.from} />
+          {timeline.map((item) =>
+            "bridge" in item ? (
+              <li
+                key={`bridge:${item.bridge.h.srcSignature}:${item.bridge.from.address}`}
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-dashed px-3 py-2 text-sm"
+                style={{ borderColor: "var(--tone-bridge)" }}
+              >
+                <span className="text-muted">{fmtTime(item.t)}</span>
+                <span className="rounded bg-background px-1.5 text-xs text-muted">hop {item.bridge.from.hop + 1}</span>
+                <Address address={item.bridge.from.address} />
+                <span style={{ color: "var(--tone-bridge)" }}>→ {handoffRoute(item.bridge.h)}</span>
+                <span className="font-semibold">{formatAmount(item.bridge.h.amount, item.bridge.h.mint)}</span>
+                <a
+                  href={solscanTx(item.bridge.h.srcSignature)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="ml-auto text-xs text-muted hover:text-accent"
+                >
+                  tx ↗
+                </a>
+              </li>
+            ) : (
+            <li key={item.e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+              <span className="text-muted">{fmtTime(item.e.timestamp)}</span>
+              <span className="rounded bg-background px-1.5 text-xs text-muted">hop {item.e.hop}</span>
+              <Address address={item.e.from} />
               <span className="text-accent">→</span>
-              <Address address={e.to} />
-              <span className="font-semibold">{e.kind === "NFT" ? "NFT" : formatAmount(e.amount, e.mint)}</span>
-              <a href={solscanTx(e.signature)} target="_blank" rel="noreferrer" className="ml-auto text-xs text-muted hover:text-accent">
+              <Address address={item.e.to} />
+              <span className="font-semibold">{item.e.kind === "NFT" ? "NFT" : formatAmount(item.e.amount, item.e.mint)}</span>
+              <a href={solscanTx(item.e.signature)} target="_blank" rel="noreferrer" className="ml-auto text-xs text-muted hover:text-accent">
                 tx ↗
               </a>
             </li>
-          ))}
+            ),
+          )}
         </ol>
       </section>
 

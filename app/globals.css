@@ -101,6 +101,7 @@ body {
 .react-flow__node-default {
   box-shadow: none;
 }
-.rt-header .react-flow__handle {
+.rt-header .react-flow__handle,
+.rt-dest .react-flow__handle-right {
   display: none;
 }

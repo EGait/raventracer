@@ -16,10 +16,11 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Address } from "@/components/Address";
-import { shortAddress, solscanAccount } from "@/lib/solana";
+import { addressUrl } from "@/lib/bridges/chains";
+import { shortAddress, solscanAccount, solscanTx } from "@/lib/solana";
 import { formatAmount } from "@/lib/tokens";
-import type { TraceNode, TraceResult } from "@/lib/trace/types";
-import { labelText, nodeTone, STOP_TEXT } from "./labels";
+import type { BridgeHandoff, TraceNode, TraceResult } from "@/lib/trace/types";
+import { BRIDGE_NAME, handoffStatus, labelText, nodeTone, STOP_TEXT } from "./labels";
 
 const COL_W = 340;
 const ROW_H = 80;
@@ -45,7 +46,7 @@ const MINIMAP_COLOR: Record<string, string> = {
 const LEGEND: [string, string][] = [
   ["var(--tone-victim)", "Starting wallet"],
   ["var(--tone-exchange)", "Exchange / likely deposit"],
-  ["var(--tone-bridge)", "Bridge"],
+  ["var(--tone-bridge)", "Bridge / other chain"],
   ["var(--tone-flagged)", "Flagged"],
   ["var(--tone-neutral)", "Program or busy service"],
 ];
@@ -56,29 +57,40 @@ function receivedSummary(n: TraceNode): string {
   return `${parts.slice(0, 2).join(" + ")} +${parts.length - 2} more`;
 }
 
+/** Where bridged funds landed (or were headed): one graph node per handoff, a column after the sender. */
+type Dest = { id: string; from: string; hop: number; h: BridgeHandoff };
+
+function bridgeDests(trace: TraceResult): Dest[] {
+  return trace.nodes.flatMap((n) =>
+    (n.bridgeOut ?? []).map((h) => ({ id: `bridge:${h.srcSignature}:${n.address}`, from: n.address, hop: n.hop + 1, h })),
+  );
+}
+
 /** Places each hop in its own column and orders wallets by where their funds came from, to cut crossing lines. */
-function layout(trace: TraceResult) {
-  const byHop = new Map<number, TraceNode[]>();
-  for (const n of trace.nodes) byHop.set(n.hop, [...(byHop.get(n.hop) ?? []), n]);
+function layout(trace: TraceResult, dests: Dest[]) {
+  const items = [...trace.nodes.map((n) => ({ id: n.address, hop: n.hop })), ...dests.map((d) => ({ id: d.id, hop: d.hop }))];
+  const byHop = new Map<number, { id: string; hop: number }[]>();
+  for (const it of items) byHop.set(it.hop, [...(byHop.get(it.hop) ?? []), it]);
   const parents = new Map<string, string[]>();
   for (const e of trace.edges) parents.set(e.to, [...(parents.get(e.to) ?? []), e.from]);
+  for (const d of dests) parents.set(d.id, [d.from]);
 
   const row = new Map<string, number>();
   const hops = [...byHop.keys()].sort((a, b) => a - b);
   for (const h of hops) {
     const col = byHop.get(h)!;
-    const score = (n: TraceNode) => {
-      const ps = (parents.get(n.address) ?? []).map((p) => row.get(p)).filter((r): r is number => r !== undefined);
+    const score = (id: string) => {
+      const ps = (parents.get(id) ?? []).map((p) => row.get(p)).filter((r): r is number => r !== undefined);
       return ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : 0;
     };
-    col.sort((a, b) => score(a) - score(b));
-    col.forEach((n, i) => row.set(n.address, i));
+    col.sort((a, b) => score(a.id) - score(b.id));
+    col.forEach((it, i) => row.set(it.id, i));
   }
   const tallest = Math.max(...[...byHop.values()].map((v) => v.length));
   const pos = new Map<string, { x: number; y: number }>();
   for (const [h, col] of byHop) {
     const offset = ((tallest - col.length) * ROW_H) / 2;
-    col.forEach((n, i) => pos.set(n.address, { x: h * COL_W, y: offset + i * ROW_H }));
+    col.forEach((it, i) => pos.set(it.id, { x: h * COL_W, y: offset + i * ROW_H }));
   }
   return { pos, hops, tallest, parents };
 }
@@ -114,18 +126,34 @@ function pathTo(address: string, trace: TraceResult, hopOf: (a: string) => numbe
 function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
   const [selected, setSelected] = useState<string | null>(null);
   const { fitView, getZoom, setViewport } = useReactFlow();
-  const { pos, hops } = useMemo(() => layout(trace), [trace]);
+  const dests = useMemo(() => bridgeDests(trace), [trace]);
+  const destById = useMemo(() => new Map(dests.map((d) => [d.id, d])), [dests]);
+  const { pos, hops } = useMemo(() => layout(trace, dests), [trace, dests]);
   const wrap = useRef<HTMLDivElement>(null);
   const perHop = useMemo(() => {
     const c = new Map<number, number>();
     for (const n of trace.nodes) c.set(n.hop, (c.get(n.hop) ?? 0) + 1);
     return c;
   }, [trace]);
+  const exitsPerHop = useMemo(() => {
+    const c = new Map<number, number>();
+    for (const d of dests) c.set(d.hop, (c.get(d.hop) ?? 0) + 1);
+    return c;
+  }, [dests]);
   const byAddr = useMemo(() => new Map(trace.nodes.map((n) => [n.address, n])), [trace]);
-  const path = useMemo(
-    () => (selected ? pathTo(selected, trace, (a) => byAddr.get(a)?.hop ?? 0) : null),
-    [selected, trace, byAddr],
-  );
+  const path = useMemo(() => {
+    if (!selected) return null;
+    const dest = destById.get(selected);
+    const p = pathTo(dest ? dest.from : selected, trace, (a) => byAddr.get(a)?.hop ?? 0);
+    // A selected wallet lights up its bridge exits; a selected destination lights up the path to it.
+    for (const d of dests) {
+      if (d.from === selected || d.id === selected) {
+        p.nodes.add(d.id);
+        p.edges.add(`${d.from}|${d.id}`);
+      }
+    }
+    return p;
+  }, [selected, trace, byAddr, dests, destById]);
 
   /** Fit everything if it stays readable; otherwise start at a readable zoom from the top-left (the victim's side). */
   const readableView = useCallback(async () => {
@@ -150,7 +178,16 @@ function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
       id: `header-${h}`,
       position: { x: h * COL_W, y: HEADER_Y },
       data: {
-        label: h === 0 ? "Start" : `Hop ${h} · ${perHop.get(h)} wallet${perHop.get(h) === 1 ? "" : "s"}`,
+        label:
+          h === 0
+            ? "Start"
+            : [
+                `Hop ${h}`,
+                perHop.get(h) && `${perHop.get(h)} wallet${perHop.get(h) === 1 ? "" : "s"}`,
+                exitsPerHop.get(h) && `${exitsPerHop.get(h)} bridged`,
+              ]
+                .filter(Boolean)
+                .join(" · "),
       },
       draggable: false,
       selectable: false,
@@ -228,8 +265,60 @@ function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
         targetPosition: "left" as Node["targetPosition"],
       };
     });
-    return [...headers, ...wallets];
-  }, [trace, pos, hops, path, selected, perHop]);
+    const bridged: Node[] = dests.map((d) => {
+      const tone = "var(--tone-bridge)";
+      const dim = path && !path.nodes.has(d.id);
+      const isSel = selected === d.id;
+      return {
+        id: d.id,
+        position: pos.get(d.id)!,
+        data: {
+          label: (
+            <div className="flex h-full flex-col justify-center text-left leading-tight">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[13px] font-medium">
+                  {d.h.dest ? shortAddress(d.h.dest.address) : "Not known yet"}
+                </span>
+                <span
+                  className="truncate rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
+                  style={{ color: tone, background: `color-mix(in srgb, ${tone} 14%, transparent)` }}
+                >
+                  {d.h.dest?.chain ?? "Other chain"}
+                </span>
+              </div>
+              <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-muted">
+                <span className="truncate font-medium text-foreground/80">{formatAmount(d.h.amount, d.h.mint)}</span>
+                <span className="shrink-0" title={handoffStatus(d.h)}>
+                  {d.h.status === "confirmed" ? "arrived" : d.h.status === "refunded" ? "refunded" : "not confirmed"}
+                </span>
+              </div>
+            </div>
+          ),
+        },
+        draggable: false,
+        connectable: false,
+        // Nothing leaves a destination node (yet), so its outgoing handle is hidden.
+        className: "rt-dest",
+        style: {
+          background: "var(--surface)",
+          color: "var(--foreground)",
+          border: `1px dashed ${isSel ? tone : "var(--border)"}`,
+          borderLeft: `4px solid ${tone}`,
+          boxShadow: isSel ? `0 0 0 3px color-mix(in srgb, ${tone} 30%, transparent)` : "none",
+          borderRadius: 10,
+          width: NODE_W,
+          height: NODE_H,
+          padding: "0 12px",
+          opacity: dim ? 0.25 : 1,
+          cursor: "pointer",
+          transition: "opacity 150ms, box-shadow 150ms",
+        },
+        sourcePosition: "right" as Node["sourcePosition"],
+        targetPosition: "left" as Node["targetPosition"],
+      };
+    });
+    return [...headers, ...wallets, ...bridged];
+  }, [trace, pos, hops, path, selected, perHop, exitsPerHop, dests]);
 
   const edges: Edge[] = useMemo(() => {
     // Collapse repeated transfers between the same pair and token into one edge.
@@ -260,7 +349,7 @@ function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
     }
     const labelAll = agg.size <= MAX_LABELED_EDGES;
     const hopOf = (a: string) => byAddr.get(a)?.hop ?? 0;
-    return [...agg.entries()].flatMap(([k, a]) => {
+    const flowEdges: Edge[] = [...agg.entries()].flatMap(([k, a]) => {
       // Funds going back to an earlier column (e.g. returned to the victim) only draw for the selected wallet.
       const backwards = hopOf(a.to) <= hopOf(a.from);
       if (backwards && selected !== a.from && selected !== a.to) return [];
@@ -307,13 +396,37 @@ function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
         },
       ];
     });
-  }, [trace, path, byAddr, selected]);
+    // Bridge exits: a dashed line to the other chain, named after the bridge.
+    const bridgeEdges: Edge[] = dests.map((d) => {
+      const on = path?.edges.has(`${d.from}|${d.id}`);
+      const color = on ? "var(--accent)" : "var(--tone-bridge)";
+      return {
+        id: `edge:${d.id}`,
+        source: d.from,
+        target: d.id,
+        type: "smoothstep",
+        pathOptions: { borderRadius: 14 },
+        // The amount is on the destination node; the short gap between columns fits only the bridge's name.
+        label: BRIDGE_NAME[d.h.bridge],
+        labelStyle: { fill: "var(--foreground)", fontSize: 11, fontWeight: 500 },
+        labelBgStyle: { fill: "var(--background)", fillOpacity: 0.9 },
+        labelBgPadding: [6, 3] as [number, number],
+        labelBgBorderRadius: 4,
+        labelShowBg: true,
+        style: { stroke: color, strokeWidth: on ? 2.5 : 1.5, strokeDasharray: "6 4", opacity: path && !on ? 0.1 : 0.9 },
+        zIndex: on ? 10 : 0,
+        markerEnd: { type: MarkerType.ArrowClosed, color, width: 14, height: 14 },
+      };
+    });
+    return [...flowEdges, ...bridgeEdges];
+  }, [trace, path, byAddr, selected, dests]);
 
   const onNodeClick = useCallback((_: unknown, node: Node) => {
     if (!node.id.startsWith("header-")) setSelected((s) => (s === node.id ? null : node.id));
   }, []);
 
   const sel = selected ? byAddr.get(selected) : undefined;
+  const selDest = selected ? destById.get(selected) : undefined;
   const selSince = selected
     ? Math.min(...trace.edges.filter((e) => e.to === selected).map((e) => e.timestamp))
     : undefined;
@@ -350,13 +463,20 @@ function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
             nodeColor={(n) =>
               n.id.startsWith("header-")
                 ? "transparent"
-                : (MINIMAP_COLOR[nodeTone(byAddr.get(n.id)!).border] ?? "#7c828c")
+                : destById.has(n.id)
+                  ? MINIMAP_COLOR["var(--tone-bridge)"]
+                  : (MINIMAP_COLOR[nodeTone(byAddr.get(n.id)!).border] ?? "#7c828c")
             }
             nodeBorderRadius={6}
             bgColor="var(--surface)"
             maskColor="rgba(127,127,127,0.12)"
             style={{ border: "1px solid var(--border)", borderRadius: 8 }}
           />
+        )}
+        {selDest && (
+          <Panel position="top-right">
+            <BridgePanel d={selDest} onClose={() => setSelected(null)} />
+          </Panel>
         )}
         {sel && (
           <Panel position="top-right">
@@ -413,6 +533,47 @@ function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
           </Panel>
         )}
       </ReactFlow>
+    </div>
+  );
+}
+
+/** Details for a bridge destination: what was sent, where the bridge says it went, and how we know. */
+function BridgePanel({ d, onClose }: { d: Dest; onClose: () => void }) {
+  const { h } = d;
+  return (
+    <div className="w-72 max-w-[80vw] rounded-lg border border-border bg-surface p-4 text-sm shadow-lg">
+      <div className="flex items-start justify-between gap-2">
+        <p className="font-semibold">
+          {BRIDGE_NAME[h.bridge]} → {h.dest?.chain ?? "another chain"}
+        </p>
+        <button type="button" onClick={onClose} className="text-muted hover:text-foreground" aria-label="Close details">
+          ✕
+        </button>
+      </div>
+      <p className="mt-2" style={{ color: "var(--tone-bridge)" }}>
+        {handoffStatus(h)}
+      </p>
+      {h.dest && (
+        <div className="mt-2">
+          <p className="text-muted">{h.status === "confirmed" ? "Received by" : "Headed to"}</p>
+          <Address address={h.dest.address} chars={6} href={addressUrl(h.dest.chain, h.dest.address) ?? null} />
+        </div>
+      )}
+      <p className="mt-2">
+        <span className="text-muted">Sent from Solana: </span>
+        {formatAmount(h.amount, h.mint)}
+      </p>
+      {h.resolvedBy && <p className="mt-2 text-muted">Looked up via {h.resolvedBy}</p>}
+      <div className="mt-3 flex flex-wrap gap-3 text-xs">
+        <a href={solscanTx(h.srcSignature)} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+          Bridge transaction on Solscan ↗
+        </a>
+        {h.explorerUrl && (
+          <a href={h.explorerUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+            Destination transaction ↗
+          </a>
+        )}
+      </div>
     </div>
   );
 }
@@ -490,7 +651,7 @@ export function FlowGraph({ trace }: { trace: TraceResult }) {
             {text}
           </span>
         ))}
-        <span>Money sent back to an earlier wallet shows as a dashed line when you click it.</span>
+        <span>Dashed lines: funds sent into a bridge, toward another chain, or sent back to an earlier wallet (shown when you click it).</span>
       </div>
     </div>
   );

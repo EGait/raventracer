@@ -1,5 +1,5 @@
 {
- "_readme": "Known Solana program IDs. A trace never follows funds into these. Add an ID by hand when a trace hits an unnamed program; every entry needs a source. Jupiter entries were copied from its program-id-to-label endpoint on 2026-12-07.",
+ "_readme": "Known Solana program IDs. A trace never follows funds into these. Add an ID by hand when a trace hits an unnamed program; every entry needs a source. Jupiter entries were copied from its program-id-to-label endpoint on 2026-12-07. Bridge entries also name the bridge (\"bridge\": mayan | cctp | allbridge | debridge | wormhole); a transaction that calls one is treated as funds leaving Solana.",
  "programs": [
   {
    "id": "11111111111111111111111111111111",
@@ -41,97 +41,113 @@
    "id": "src5qyZHqTqecJV4aY6Cb6zDZLMDzrDKKezs22MPHr4",
    "name": "deBridge DLN (source)",
    "kind": "bridge",
-   "source": "https://docs.debridge.com/dln-details/overview/deployed-contracts"
+   "source": "https://docs.debridge.com/dln-details/overview/deployed-contracts",
+   "bridge": "debridge"
   },
   {
    "id": "dst5MGcFPoBeREFAA5E3tU5ij8m5uVYwkzkSAbsLbNo",
    "name": "deBridge DLN (destination)",
    "kind": "bridge",
-   "source": "https://docs.debridge.com/dln-details/overview/deployed-contracts"
+   "source": "https://docs.debridge.com/dln-details/overview/deployed-contracts",
+   "bridge": "debridge"
   },
   {
    "id": "worm2ZoG2kUd4vFXhvjh93UUH596ayRfgQ2MgjNMTth",
    "name": "Wormhole Core",
    "kind": "bridge",
-   "source": "https://wormhole.com/docs/reference/contract-addresses/"
+   "source": "https://wormhole.com/docs/reference/contract-addresses/",
+   "bridge": "wormhole"
   },
   {
    "id": "wormDTUJ6AWPNvk59vGQbDvGJmqbDTdgWgAqcLBCgUb",
    "name": "Wormhole Token Bridge",
    "kind": "bridge",
-   "source": "https://wormhole.com/docs/reference/contract-addresses/"
+   "source": "https://wormhole.com/docs/reference/contract-addresses/",
+   "bridge": "wormhole"
   },
   {
    "id": "mayan34VedncxdK2XobtvWFDXQASUTBXhUVzt2kKgny",
    "name": "Mayan Swift v2",
    "kind": "bridge",
-   "source": "https://docs.mayan.finance/resources/chains-contracts"
+   "source": "https://docs.mayan.finance/resources/chains-contracts",
+   "bridge": "mayan"
   },
   {
    "id": "BLZRi6frs4X4DNLw56V4EXai1b6QVESN1BhHBTYM9VcY",
    "name": "Mayan Swift (v1)",
    "kind": "bridge",
-   "source": "https://docs.mayan.finance/resources/chains-contracts"
+   "source": "https://docs.mayan.finance/resources/chains-contracts",
+   "bridge": "mayan"
   },
   {
    "id": "dkpZqrxHFrhziEMQ931GLtfy11nFkCsfMftH9u6QwBU",
    "name": "Mayan MCTP",
    "kind": "bridge",
-   "source": "https://docs.mayan.finance/resources/chains-contracts"
+   "source": "https://docs.mayan.finance/resources/chains-contracts",
+   "bridge": "mayan"
   },
   {
    "id": "Gx9rivpS3YR8pBFwMuP6omYqVxunpLvLkNn7ubNyuZZ5",
    "name": "Mayan Fast MCTP",
    "kind": "bridge",
-   "source": "https://docs.mayan.finance/resources/chains-contracts"
+   "source": "https://docs.mayan.finance/resources/chains-contracts",
+   "bridge": "mayan"
   },
   {
    "id": "FC4eXxkyrMPTjiYUpp4EAnkmwMbQyZ6NDCh1kfLn6vsf",
    "name": "Mayan Wormhole Swap",
    "kind": "bridge",
-   "source": "https://docs.mayan.finance/resources/chains-contracts"
+   "source": "https://docs.mayan.finance/resources/chains-contracts",
+   "bridge": "mayan"
   },
   {
    "id": "mayaNbPybxKTC5GwoJxicE8HQzRbp8qbM74nVPXmosb",
    "name": "Mayan Blink",
    "kind": "bridge",
-   "source": "https://docs.mayan.finance/architecture/blink"
+   "source": "https://docs.mayan.finance/architecture/blink",
+   "bridge": "mayan"
   },
   {
    "id": "CCTPV2Sm4AdWt5296sk4P66VBZ7bEhcARwFaaS9YPbeC",
    "name": "Circle CCTP V2 MessageTransmitter",
    "kind": "bridge",
-   "source": "https://developers.circle.com/cctp/references/solana-programs"
+   "source": "https://developers.circle.com/cctp/references/solana-programs",
+   "bridge": "cctp"
   },
   {
    "id": "CCTPV2vPZJS2u2BBsUoscuikbYjnpFmbFsvVuJdgUMQe",
    "name": "Circle CCTP V2 TokenMessengerMinter",
    "kind": "bridge",
-   "source": "https://developers.circle.com/cctp/references/solana-programs"
+   "source": "https://developers.circle.com/cctp/references/solana-programs",
+   "bridge": "cctp"
   },
   {
    "id": "CCTPmbSD7gX1bxKPAmg77w8oFzNFpaQiQUWD43TKaecd",
    "name": "Circle CCTP V1 MessageTransmitter",
    "kind": "bridge",
-   "source": "https://developers.circle.com/cctp/v1/solana-programs"
+   "source": "https://developers.circle.com/cctp/v1/solana-programs",
+   "bridge": "cctp"
   },
   {
    "id": "CCTPiPYPc6AsJuwueEnWgSgucamXDZwBd53dQ11YiKX3",
    "name": "Circle CCTP V1 TokenMessengerMinter",
    "kind": "bridge",
-   "source": "https://developers.circle.com/cctp/v1/solana-programs"
+   "source": "https://developers.circle.com/cctp/v1/solana-programs",
+   "bridge": "cctp"
   },
   {
    "id": "Cctp2Kcn6f7Q3iCofzdJosrm5SCoKm1GBM5fTPomm73Z",
    "name": "Allbridge Core (CCTP route)",
    "kind": "bridge",
-   "source": "https://docs-core.allbridge.io/product/allbridge-core-contracts"
+   "source": "https://docs-core.allbridge.io/product/allbridge-core-contracts",
+   "bridge": "allbridge"
   },
   {
    "id": "45BazLaS2aKiN5CKcxp4iSbvFJN8fE5aBSX3vhabVsNA",
    "name": "Allbridge Core (LI.FI Intents route)",
    "kind": "bridge",
-   "source": "https://docs-core.allbridge.io/product/allbridge-core-contracts"
+   "source": "https://docs-core.allbridge.io/product/allbridge-core-contracts",
+   "bridge": "allbridge"
   },
   {
    "id": "DEXYosS6oEGvk8uCDayvwEZz4qEyDJRf9nFgYCaqPMTm",

@@ -8,6 +8,7 @@ export const STOP_TEXT: Record<StopReason, string> = {
   busy_wallet: "High-activity wallet (likely a service), not followed",
   wallet_cap: "Not followed (trace size or time limit)",
   fetch_failed: "Couldn't fetch history (rate limit), rerun later",
+  bridged: "Sent into a bridge, toward another chain",
 };
 
 /** What a label badge says, naming where the label came from. */

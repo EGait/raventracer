@@ -17,6 +17,9 @@ export const TRACE_CONFIG = {
   heliusMinIntervalMs: 400,
   /** Hard deadline for all Helius calls, leaving headroom under Vercel's 60s function limit. */
   timeBudgetMs: 40_000,
+  /** Bridge lookups (where funds landed on the other chain): parallel calls, and the time each one gets. */
+  bridgeConcurrency: 3,
+  bridgeResolveMs: 8_000,
   /** Cache Helius responses this long. */
   cacheTtlSeconds: 600,
   /** Dust thresholds: transfers below these are not followed. */

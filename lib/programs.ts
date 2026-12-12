@@ -1,8 +1,8 @@
 import data from "@/lib/trace/programs.json";
-import type { WalletLabel } from "@/lib/trace/types";
+import type { BridgeName, WalletLabel } from "@/lib/trace/types";
 
 export type ProgramKind = "system" | "dex" | "aggregator" | "launchpad" | "bridge";
-export type KnownProgram = { id: string; name: string; kind: ProgramKind; source: string };
+export type KnownProgram = { id: string; name: string; kind: ProgramKind; source: string; bridge?: BridgeName };
 
 const BY_ID = new Map<string, KnownProgram>((data.programs as KnownProgram[]).map((p) => [p.id, p]));
 
@@ -17,4 +17,9 @@ export function programLabel(address: string): WalletLabel | undefined {
     sourceUrl: p.source,
     origin: "program",
   };
+}
+
+/** The bridge a program belongs to, if it's a known bridge program. */
+export function bridgeOfProgram(programId: string): BridgeName | undefined {
+  return BY_ID.get(programId)?.bridge;
 }

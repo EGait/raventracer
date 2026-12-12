@@ -6,9 +6,10 @@
  */
 import { readFileSync } from "node:fs";
 
-type Program = { id: string; name: string; kind: string; source: string };
+type Program = { id: string; name: string; kind: string; source: string; bridge?: string };
 const { programs } = JSON.parse(readFileSync("lib/trace/programs.json", "utf8")) as { programs: Program[] };
 const KINDS = new Set(["system", "dex", "aggregator", "launchpad", "bridge"]);
+const BRIDGES = new Set(["wormhole", "debridge", "mayan", "cctp", "allbridge"]);
 const errors: string[] = [];
 const seen = new Set<string>();
 for (const p of programs) {
@@ -18,6 +19,8 @@ for (const p of programs) {
   if (!p.name) errors.push(`no name for ${p.id}`);
   if (!KINDS.has(p.kind)) errors.push(`bad kind "${p.kind}" for ${p.id}`);
   if (!/^https:\/\//.test(p.source)) errors.push(`no https source for ${p.id}`);
+  if (p.kind === "bridge" && !BRIDGES.has(p.bridge ?? "")) errors.push(`bridge entry ${p.id} needs "bridge": one of ${[...BRIDGES].join(", ")}`);
+  if (p.kind !== "bridge" && p.bridge) errors.push(`${p.id} has "bridge" but kind "${p.kind}"`);
 }
 
 const key = process.env.HELIUS_API_KEY;

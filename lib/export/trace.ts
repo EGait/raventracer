@@ -1,5 +1,6 @@
-import { STOP_TEXT, bridgeLossTo, handoffRoute, handoffStatus, labelText, traceHandoffs } from "@/components/trace/labels";
+import { EVM_STOP_TEXT, STOP_TEXT, bridgeLossTo, handoffRoute, handoffStatus, labelText, traceHandoffs } from "@/components/trace/labels";
 import { csvRows, esc, reportDocument, table, utc } from "@/lib/export/download";
+import { etherscanTx, type EvmNode, type EvmTrace } from "@/lib/evm/types";
 import { formatAmount, tokenSymbol } from "@/lib/tokens";
 import type { TokenReport, TraceNode, TraceResult } from "@/lib/trace/types";
 
@@ -25,6 +26,13 @@ function received(n: TraceNode, report: TokenReport | null) {
     .join(", ");
 }
 
+const fmtEvm = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: n < 1 ? 6 : 2 });
+
+function evmNodeLabel(n: EvmNode | undefined): string {
+  if (!n?.label) return "Unlabeled";
+  return n.label.source === "Blockscout" ? `${n.label.name} (Blockscout tag)` : n.label.name;
+}
+
 /** USD value at the time of theft for a first-hop transfer, keyed by signature + recipient + mint. */
 function lossIndex(report: TokenReport | null) {
   const m = new Map<string, number | null>();
@@ -33,7 +41,7 @@ function lossIndex(report: TokenReport | null) {
 }
 
 /** Every traced transfer, one row each: what an exchange or investigator would want in a spreadsheet. */
-export function traceCsv(t: TraceResult, report: TokenReport | null): string {
+export function traceCsv(t: TraceResult, report: TokenReport | null, evm: EvmTrace[] = []): string {
   const nodes = new Map(t.nodes.map((n) => [n.address, n]));
   const loss = lossIndex(report);
   // A bridge exit is a row too: "To" is the destination on the other chain, when the bridge said.
@@ -75,11 +83,29 @@ export function traceCsv(t: TraceResult, report: TokenReport | null): string {
       `https://solscan.io/tx/${e.signature}`,
     ]),
     ...bridgeRows,
+    // Ethereum transfers after a bridge: "Hop" continues as "ETH n"; Explorer is Etherscan.
+    ...evm.flatMap((et) => {
+      const en = new Map(et.nodes.map((n) => [n.address, n]));
+      return et.edges.map((e) => [
+        utc(e.timestamp),
+        `ETH ${e.hop}`,
+        e.from,
+        e.hop === 1 ? "Bridge destination (Ethereum)" : evmNodeLabel(en.get(e.from)),
+        e.to,
+        `${evmNodeLabel(en.get(e.to))}${en.get(e.to)?.stop ? ` [${EVM_STOP_TEXT[en.get(e.to)!.stop!]}]` : ""}`,
+        e.symbol,
+        e.token,
+        e.amount,
+        "",
+        e.hash,
+        etherscanTx(e.hash),
+      ]);
+    }),
   ]);
 }
 
 /** The trace as a printable document for an exchange, the police or your own records. */
-export function traceHtml(t: TraceResult, report: TokenReport | null, pageUrl: string): string {
+export function traceHtml(t: TraceResult, report: TokenReport | null, pageUrl: string, evm: EvmTrace[] = []): string {
   const nodes = new Map(t.nodes.map((n) => [n.address, n]));
   const loss = lossIndex(report);
   const exchanges = t.endpoints.filter((n) => n.label?.labelType === "exchange");
@@ -124,7 +150,7 @@ ${table(
   const endpoints = `<h2>Where the funds ended up</h2>
 <p class="muted">"Unlabeled" means we can't identify the wallet, not that it's safe.${
     handoffs.length
-      ? " Rows with a chain name are funds that left Solana through a bridge: where the bridge's own records say they went. Raven Tracer doesn't follow them on that chain yet."
+      ? " Rows with a chain name are funds that left Solana through a bridge: where the bridge's own records say they went. Funds that arrived on Ethereum are followed below; other chains aren't followed yet."
       : ""
   }</p>
 ${table(
@@ -174,6 +200,55 @@ ${table(
   [1, 3, 4],
 )}`;
 
+  const evmSection = evm.length
+    ? `<h2>Followed on Ethereum</h2>
+<p class="muted">Funds a bridge delivered to Ethereum, followed in the same token only. Names are public Blockscout tags;
+"Unlabeled" means we can't identify the address, not that it's safe.</p>
+${evm
+  .map((et) => {
+    const en = new Map(et.nodes.map((n) => [n.address, n]));
+    const sym = new Map(et.edges.map((e) => [e.token, e.symbol]));
+    for (const f of et.followed) sym.set(f.token, f.symbol);
+    const recv = (n: EvmNode) =>
+      Object.entries(n.received)
+        .map(([k, v]) => `${fmtEvm(v)} ${sym.get(k) ?? "token"}`)
+        .join(" + ");
+    return `<p>From <span class="mono">${esc(et.start)}</span>, following ${esc(et.followed.map((f) => f.symbol).join(" and ") || "the bridged funds")}.</p>
+${
+  et.edges.length
+    ? table(
+        ["Date (UTC)", { t: "Hop", num: true }, "From → To", { t: "Amount", num: true }, "Transaction"],
+        et.edges.map((e) => {
+          const to = en.get(e.to);
+          return [
+            esc(utc(e.timestamp)),
+            String(e.hop),
+            `<span class="mono">${esc(e.from)}</span><br>→ <span class="mono">${esc(e.to)}</span>${
+              to?.label ? ` <span class="muted">(${esc(evmNodeLabel(to))})</span>` : ""
+            }`,
+            esc(`${fmtEvm(e.amount)} ${e.symbol}`),
+            `<span class="mono">${esc(e.hash)}</span>`,
+          ];
+        }),
+        [1, 3],
+      ) +
+      table(
+        ["Ended at", { t: "Hop", num: true }, "Label", "Received", "Status"],
+        et.endpoints.map((n) => [
+          `<span class="mono">${esc(n.address)}</span>`,
+          String(n.hop),
+          esc(evmNodeLabel(n)),
+          esc(n.hop === 0 ? "" : recv(n)),
+          esc(n.stop ? EVM_STOP_TEXT[n.stop] : ""),
+        ]),
+        [1],
+      )
+    : `<p class="muted">No traced funds have moved on from this address yet.</p>`
+}`;
+  })
+  .join("")}`
+    : "";
+
   const flagged = report
     ? Object.values(report.tokens).filter((r) => r.flags.length)
     : [];
@@ -195,7 +270,7 @@ ${table(
     title: "Stolen funds trace",
     subtitle: `Starting wallet <span class="mono">${esc(t.victim)}</span> · transfers since ${esc(utc(t.since))} · up to ${t.config.maxHops} hops`,
     url: pageUrl,
-    body: `${stats}${notes}${empty}${exchangeSection}${t.edges.length || handoffs.length ? endpoints + timeline : ""}${tokenSection}
+    body: `${stats}${notes}${empty}${exchangeSection}${t.edges.length || handoffs.length ? endpoints + evmSection + timeline : ""}${tokenSection}
 <p class="muted">Onchain analysis, not legal proof. Wallets are linked to the flow by transfers only. Swaps inside a
 wallet (${t.stats.swapsSeen}), marketplace activity (${t.stats.marketplaceSeen}) and ${t.stats.dustSkipped} dust transfers
 were not followed.</p>`,

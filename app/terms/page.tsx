@@ -52,7 +52,9 @@ export default function Terms() {
 
       <h2>Changes and contact</h2>
       <p>
-        We may update these terms; the date above shows the latest version. Questions:{" "}
+        We may update these terms; the date above shows the latest version. Questions: email{" "}
+        <a href="mailto:raventracer.app@gmail.com">raventracer.app@gmail.com</a>, message{" "}
+        <a href="https://x.com/RavenTracerApp">@RavenTracerApp</a> on X, or{" "}
         <a href="https://github.com/EGait/raventracer/issues">open an issue on GitHub</a>.
       </p>
     </LegalPage>

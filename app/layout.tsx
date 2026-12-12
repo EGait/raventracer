@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   title: { default: "Raven Tracer: see where your Solana money goes", template: "%s · Raven Tracer" },
   description,
   openGraph: { siteName: "Raven Tracer", title: "Raven Tracer", description, type: "website" },
-  twitter: { card: "summary_large_image", title: "Raven Tracer", description },
+  twitter: { card: "summary_large_image", title: "Raven Tracer", description, site: "@RavenTracerApp", creator: "@RavenTracerApp" },
 };
 
 // Runs before paint: saved choice, else system preference, else dark.
@@ -71,6 +71,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Link href="/terms" className="hover:text-foreground">
                 Terms
               </Link>
+              <a href="mailto:raventracer.app@gmail.com" className="hover:text-foreground">
+                Contact
+              </a>
+              <a href="https://x.com/RavenTracerApp" className="hover:text-foreground">
+                X @RavenTracerApp
+              </a>
               <a href="https://github.com/EGait/raventracer" className="hover:text-foreground">
                 GitHub
               </a>

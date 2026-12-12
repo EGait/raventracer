@@ -8,15 +8,27 @@ If money left that you didn't send, the same site traces where the stolen funds 
 
 Ravens remember faces. Raven Tracer remembers where every coin went.
 
+**Every dollar figure on the site comes from the CoinGecko API:** live and historical prices, onchain (GeckoTerminal) prices and pool liquidity for long-tail Solana tokens, and token trust data. 8 endpoints, listed in [Powered by the CoinGecko API](#powered-by-the-coingecko-api).
+
 Live: https://raventracer.vercel.app · Demo video: https://www.youtube.com/watch?v=VNpOXCP7yzs · Spec: [SPEC.md](SPEC.md)
 
-**Try it without a wallet of your own:** the home page has a ready-made example for each tool, or open [a spending page](https://raventracer.vercel.app/money/8WRCJ3FnU2yrxDVhJ8T6a2UpDfCpUXwa6xUaXgDo2YfA?days=30) or [a trace](https://raventracer.vercel.app/trace/J3UHdzqU8q38SjDtFcprcrt9d8Fv8w2NxMbxkc8AAYLG?since=1777334400) directly. Both forms also take `.sol` names.
+**Try it without a wallet of your own:** the home page has ready-made examples, or open them directly:
+
+- [A spending page](https://raventracer.vercel.app/money/8WRCJ3FnU2yrxDVhJ8T6a2UpDfCpUXwa6xUaXgDo2YfA?days=30): what the wallet is worth and where its money went, priced by CoinGecko.
+- [A trace on Solana](https://raventracer.vercel.app/trace/J3UHdzqU8q38SjDtFcprcrt9d8Fv8w2NxMbxkc8AAYLG?since=1777334400): funds followed four hops, valued with CoinGecko price history.
+- [A trace across a bridge](https://raventracer.vercel.app/trace/9dpS81HNtoVnQFQPwZwKTbC5FgSSGofujaqVMSMPjQGg?since=1796989571): 520 USDC sent through Allbridge to Ethereum, then followed two hops to a wallet tagged "Poloniex: Hot Wallet".
+
+Both forms also take `.sol` names.
 
 | Where your money went | Tracing funds out of a wallet |
 |---|---|
 | <img src="docs/screenshots/money.png" alt="Spending page: what the wallet is worth, what it spent by category, a day-by-day chart, and tokens bought" width="420"> | <img src="docs/screenshots/trace-summary.png" alt="Trace page: wallets reached, the exchange the funds reached, and the value sent out priced with CoinGecko" width="420"> |
 | **Flow graph:** click a wallet to see how the money reached it | **Token checks** with CoinGecko trust data |
 | <img src="docs/screenshots/trace-graph.png" alt="Flow graph with one wallet selected and its path highlighted" width="420"> | <img src="docs/screenshots/trace-token-checks.png" alt="Token checks: CoinGecko trust score, verified status and category, issuer powers, RugCheck warnings" width="420"> |
+
+**Across a bridge:** Solana → Allbridge → Ethereum → an exchange hot wallet
+
+<img src="docs/screenshots/trace-bridge.png" alt="Flow graph: the starting wallet sends 520 USDC through Allbridge to Ethereum, where it moves two hops to a wallet tagged Poloniex: Hot Wallet" width="860">
 
 The wallets in these screenshots are ordinary public Solana wallets picked for demonstration, not known victims or suspects. "Starting wallet" is simply where a trace begins.
 
@@ -32,6 +44,7 @@ CoinGecko is the data layer behind every number a user sees. Without it, Raven T
 | **"ZEC: $4,700 in, down $3,434"** | Today's prices against what was paid and what came back from selling |
 | **"$1,595 sent out, worth $840 today"** (tracer) | Historical token prices at the hour of each transfer, from coin price history or the token's top pool's hourly candles |
 | **Token checks** (tracer) | Token info: trust score, verified status, category, holder count, top-10 share, honeypot flag |
+| **"$520 sent out"** through a bridge (tracer) | Funds that left through a bridge are priced like any other transfer, at the hour they left, so the loss estimate covers money that went to another chain |
 
 **8 CoinGecko endpoints, 5 of them onchain (GeckoTerminal) data.** Full list and details in [How the CoinGecko API is used](#how-the-coingecko-api-is-used). Attribution ("Data provided by CoinGecko") appears on every page that shows prices.
 
@@ -129,7 +142,7 @@ What the trace shows:
 - **Flow graph:** a node for each destination (chain badge, address) joined by a dashed line named after the bridge. Click it for the details and explorer links.
 - **"Where the funds ended up"**, the timeline and the PDF/CSV downloads: one row per bridge exit with the destination chain, address, amount, status and which API answered ("via Circle Iris").
 - **Wording:** "Arrived on Base" only when a bridge API returned the destination transaction. Otherwise "Bridged out, destination not confirmed yet", or "The bridge reports this transfer was refunded". Never a verdict.
-- The loss estimate counts funds the starting wallet sent straight into a bridge.
+- The loss estimate counts funds the starting wallet sent straight into a bridge, priced with **CoinGecko** at the hour they left, the same as any other transfer (in the example, 520 USDC sent out is valued at $520).
 
 Limits: funds are followed further only on Ethereum (below); for other chains the destination address is where to look next, in that chain's explorer. Bridge lookups run alongside the trace (3 at a time, up to 8 seconds each, inside the trace's time limit); one that doesn't answer in time shows as "not confirmed yet", and a bridge API failing never fails the trace. Final answers are cached for 7 days, pending ones for 60 seconds. Bridges not in the table (Across, Relay and others) aren't detected yet.
 
@@ -189,11 +202,12 @@ Reason codes: `DR01` funds direct from a confirmed victim · `DR02` within 2 hop
 - **Personal scam report (paid).** A written report on a drained wallet: where the funds went, linked wallets, known scam labels and who to report it to. Paid in USDC on Solana (wallet or Solana Pay QR); the only thing you sign is the payment. Information only: it never promises to recover funds. The free trace stays free. Preview page: [/report](https://raventracer.vercel.app/report).
 - **More exchange labels.** Exchange main wallets learned from their known deposit addresses, so deposit addresses that aren't in any published list can still be recognised.
 - **Follow funds on more chains.** Ethereum is done; next are Base, Arbitrum and other EVM chains, more bridges (Across, Relay), following swaps on Ethereum, and funds bridged back to Solana.
+- **Solana Seeker app.** Raven Tracer as an app for Solana Mobile's Seeker phone and dApp Store, after the move to its own domain.
 - **Fresh-wallet check.** Flag wallets created minutes before they received stolen funds, and wallets that share a funder.
 
 ## Stack
 
-Next.js (App Router) + TypeScript + Tailwind · CoinGecko API · Helius · Supabase (Postgres) · Vercel
+Next.js (App Router) + TypeScript + Tailwind · CoinGecko API (prices, onchain data, token trust) · Helius (Solana) · bridge APIs (Wormholescan, deBridge, Mayan, Circle, LI.FI) · Etherscan / Routescan and Blockscout (Ethereum) · Supabase (Postgres) · Vercel
 
 ## Local setup
 

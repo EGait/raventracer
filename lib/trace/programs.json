@@ -62,6 +62,78 @@
    "source": "https://wormhole.com/docs/reference/contract-addresses/"
   },
   {
+   "id": "mayan34VedncxdK2XobtvWFDXQASUTBXhUVzt2kKgny",
+   "name": "Mayan Swift v2",
+   "kind": "bridge",
+   "source": "https://docs.mayan.finance/resources/chains-contracts"
+  },
+  {
+   "id": "BLZRi6frs4X4DNLw56V4EXai1b6QVESN1BhHBTYM9VcY",
+   "name": "Mayan Swift (v1)",
+   "kind": "bridge",
+   "source": "https://docs.mayan.finance/resources/chains-contracts"
+  },
+  {
+   "id": "dkpZqrxHFrhziEMQ931GLtfy11nFkCsfMftH9u6QwBU",
+   "name": "Mayan MCTP",
+   "kind": "bridge",
+   "source": "https://docs.mayan.finance/resources/chains-contracts"
+  },
+  {
+   "id": "Gx9rivpS3YR8pBFwMuP6omYqVxunpLvLkNn7ubNyuZZ5",
+   "name": "Mayan Fast MCTP",
+   "kind": "bridge",
+   "source": "https://docs.mayan.finance/resources/chains-contracts"
+  },
+  {
+   "id": "FC4eXxkyrMPTjiYUpp4EAnkmwMbQyZ6NDCh1kfLn6vsf",
+   "name": "Mayan Wormhole Swap",
+   "kind": "bridge",
+   "source": "https://docs.mayan.finance/resources/chains-contracts"
+  },
+  {
+   "id": "mayaNbPybxKTC5GwoJxicE8HQzRbp8qbM74nVPXmosb",
+   "name": "Mayan Blink",
+   "kind": "bridge",
+   "source": "https://docs.mayan.finance/architecture/blink"
+  },
+  {
+   "id": "CCTPV2Sm4AdWt5296sk4P66VBZ7bEhcARwFaaS9YPbeC",
+   "name": "Circle CCTP V2 MessageTransmitter",
+   "kind": "bridge",
+   "source": "https://developers.circle.com/cctp/references/solana-programs"
+  },
+  {
+   "id": "CCTPV2vPZJS2u2BBsUoscuikbYjnpFmbFsvVuJdgUMQe",
+   "name": "Circle CCTP V2 TokenMessengerMinter",
+   "kind": "bridge",
+   "source": "https://developers.circle.com/cctp/references/solana-programs"
+  },
+  {
+   "id": "CCTPmbSD7gX1bxKPAmg77w8oFzNFpaQiQUWD43TKaecd",
+   "name": "Circle CCTP V1 MessageTransmitter",
+   "kind": "bridge",
+   "source": "https://developers.circle.com/cctp/v1/solana-programs"
+  },
+  {
+   "id": "CCTPiPYPc6AsJuwueEnWgSgucamXDZwBd53dQ11YiKX3",
+   "name": "Circle CCTP V1 TokenMessengerMinter",
+   "kind": "bridge",
+   "source": "https://developers.circle.com/cctp/v1/solana-programs"
+  },
+  {
+   "id": "Cctp2Kcn6f7Q3iCofzdJosrm5SCoKm1GBM5fTPomm73Z",
+   "name": "Allbridge Core (CCTP route)",
+   "kind": "bridge",
+   "source": "https://docs-core.allbridge.io/product/allbridge-core-contracts"
+  },
+  {
+   "id": "45BazLaS2aKiN5CKcxp4iSbvFJN8fE5aBSX3vhabVsNA",
+   "name": "Allbridge Core (LI.FI Intents route)",
+   "kind": "bridge",
+   "source": "https://docs-core.allbridge.io/product/allbridge-core-contracts"
+  },
+  {
    "id": "DEXYosS6oEGvk8uCDayvwEZz4qEyDJRf9nFgYCaqPMTm",
    "name": "1DEX",
    "kind": "dex",

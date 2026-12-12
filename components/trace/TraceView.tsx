@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Address } from "@/components/Address";
 import { DownloadButtons } from "@/components/DownloadButtons";
 import { SinceControls } from "@/components/SinceControls";
@@ -9,6 +9,7 @@ import { traceCsv, traceHtml } from "@/lib/export/trace";
 import { solscanTx } from "@/lib/solana";
 import { formatAmount } from "@/lib/tokens";
 import type { TraceNode, TraceResult } from "@/lib/trace/types";
+import { EvmSection, useEvmTraces } from "./EvmSection";
 import { FlowGraph } from "./FlowGraph";
 import { LossSection, TokenChecks, useTokenReport } from "./TokenReport";
 import { handoffRoute, handoffStatus, labelText, nodeTone, STOP_TEXT, traceHandoffs } from "./labels";
@@ -72,6 +73,8 @@ export function TraceView({ wallet, since }: { wallet: string; since?: string })
 /** The finished trace. Graph first; the loss estimate and token checks load in after it. */
 function TraceBody({ trace }: { trace: TraceResult }) {
   const tokenState = useTokenReport(trace);
+  const evmState = useEvmTraces(trace);
+  const evm = useMemo(() => (evmState.status === "done" ? evmState.traces : []), [evmState]);
   const exchanges = trace.endpoints.filter((n) => n.label?.labelType === "exchange");
   const deposits = trace.nodes.filter((n) => n.hints?.some((h) => h.category === "exchange_deposit"));
   const handoffs = traceHandoffs(trace);
@@ -84,9 +87,15 @@ function TraceBody({ trace }: { trace: TraceResult }) {
   const download = (
     <DownloadButtons
       filename={`raventracer-trace-${trace.victim.slice(0, 6)}-${new Date(trace.since * 1000).toISOString().slice(0, 10)}`}
-      csv={() => traceCsv(trace, report)}
-      html={() => traceHtml(trace, report, window.location.href)}
-      note={tokenState.status === "loading" ? "Dollar values are still loading; wait for them to include them." : undefined}
+      csv={() => traceCsv(trace, report, evm)}
+      html={() => traceHtml(trace, report, window.location.href, evm)}
+      note={
+        tokenState.status === "loading"
+          ? "Dollar values are still loading; wait for them to include them."
+          : evmState.status === "loading"
+            ? "Still following funds on Ethereum; wait to include them."
+            : undefined
+      }
     />
   );
 
@@ -113,7 +122,7 @@ function TraceBody({ trace }: { trace: TraceResult }) {
       <section>
         <h2 className="text-lg font-semibold">Flow graph</h2>
         <p className="mb-3 text-sm text-muted">Columns are hops from the starting wallet. Click any wallet to highlight how the money reached it.</p>
-        <FlowGraph trace={trace} />
+        <FlowGraph trace={trace} evm={evm} />
       </section>
 
       <section className="grid gap-3 text-sm sm:grid-cols-4">
@@ -195,8 +204,8 @@ function TraceBody({ trace }: { trace: TraceResult }) {
         {handoffs.length > 0 && (
           <p className="mt-2 text-sm text-muted">
             Some funds left Solana through a bridge. The rows with a chain name show where the bridge says they went,
-            looked up from the bridge&apos;s own records. Raven Tracer doesn&apos;t follow them on that chain yet: open
-            the address in that chain&apos;s explorer to see what happened next.
+            looked up from the bridge&apos;s own records. Funds that arrived on Ethereum are followed further below;
+            for other chains, open the address in that chain&apos;s explorer to see what happened next.
           </p>
         )}
         <div className="mt-3 overflow-x-auto rounded-lg border border-border">
@@ -268,6 +277,8 @@ function TraceBody({ trace }: { trace: TraceResult }) {
           </table>
         </div>
       </section>
+
+      <EvmSection trace={trace} state={evmState} />
 
       <section>
         <h2 className="text-lg font-semibold">Timeline</h2>

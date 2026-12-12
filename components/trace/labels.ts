@@ -1,3 +1,4 @@
+import type { EvmStop } from "@/lib/evm/types";
 import type { BridgeHandoff, BridgeName, StopReason, TraceNode, TraceResult } from "@/lib/trace/types";
 
 export const STOP_TEXT: Record<StopReason, string> = {
@@ -10,6 +11,28 @@ export const STOP_TEXT: Record<StopReason, string> = {
   fetch_failed: "Couldn't fetch history (rate limit), rerun later",
   bridged: "Sent into a bridge, toward another chain",
 };
+
+export const EVM_STOP_TEXT: Record<EvmStop, string> = {
+  labeled: "Exchange: stops here",
+  contract: "Smart contract (an app, DEX or bridge): not followed",
+  hop_limit: "Hop limit reached",
+  no_outflows: "Funds still here",
+  busy_wallet: "High-activity address (likely a service), not followed",
+  wallet_cap: "Not followed (trace size or time limit)",
+  fetch_failed: "Couldn't fetch history, rerun later",
+};
+
+/** Bridge handoffs that arrived on Ethereum, with the details the Ethereum trace starts from. */
+export function ethereumStarts(t: TraceResult) {
+  return traceHandoffs(t)
+    .filter(({ h }) => h.status === "confirmed" && h.dest?.chainId === 1 && /^0x[0-9a-fA-F]{40}$/.test(h.dest.address))
+    .map(({ h }) => ({
+      address: h.dest!.address.toLowerCase(),
+      txHash: h.dest!.txHash,
+      since: h.timestamp,
+      sourceSignature: h.srcSignature,
+    }));
+}
 
 export const BRIDGE_NAME: Record<BridgeName, string> = {
   wormhole: "Wormhole",

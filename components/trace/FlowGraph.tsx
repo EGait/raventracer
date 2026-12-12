@@ -17,10 +17,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Address } from "@/components/Address";
 import { addressUrl } from "@/lib/bridges/chains";
+import { etherscanAddress, type EvmNode, type EvmTrace } from "@/lib/evm/types";
 import { shortAddress, solscanAccount, solscanTx } from "@/lib/solana";
 import { formatAmount } from "@/lib/tokens";
 import type { BridgeHandoff, TraceNode, TraceResult } from "@/lib/trace/types";
-import { BRIDGE_NAME, handoffStatus, labelText, nodeTone, STOP_TEXT } from "./labels";
+import { evmReceived } from "./EvmSection";
+import { BRIDGE_NAME, EVM_STOP_TEXT, handoffStatus, labelText, nodeTone, STOP_TEXT } from "./labels";
 
 const COL_W = 340;
 const ROW_H = 80;
@@ -66,14 +68,56 @@ function bridgeDests(trace: TraceResult): Dest[] {
   );
 }
 
+/** Ethereum addresses after a bridge destination: columns continue from the destination node. */
+type EvmItem = { id: string; hop: number; n: EvmNode; t: EvmTrace; dest: Dest };
+type EvmLink = { id: string; source: string; target: string; text: string; tone: string };
+
+const evmTone = (n: EvmNode) =>
+  n.label?.kind === "exchange" ? "var(--tone-exchange)" : n.label?.kind === "contract" ? "var(--tone-neutral)" : "var(--border)";
+
+function evmGraph(dests: Dest[], evm: EvmTrace[]): { items: EvmItem[]; links: EvmLink[] } {
+  const items: EvmItem[] = [];
+  const links: EvmLink[] = [];
+  for (const d of dests) {
+    const t = evm.find((x) => x.sourceSignature === d.h.srcSignature && x.start === d.h.dest?.address.toLowerCase());
+    if (!t) continue;
+    const idOf = (a: string) => (a === t.start ? d.id : `evm:${d.id}:${a}`);
+    for (const n of t.nodes) if (n.hop > 0) items.push({ id: idOf(n.address), hop: d.hop + n.hop, n, t, dest: d });
+    const byAddr = new Map(t.nodes.map((n) => [n.address, n]));
+    const agg = new Map<string, { from: string; to: string; amount: number; symbol: string }>();
+    for (const e of t.edges) {
+      const k = `${e.from}|${e.to}|${e.token}`;
+      const a = agg.get(k) ?? { from: e.from, to: e.to, amount: 0, symbol: e.symbol };
+      a.amount += e.amount;
+      agg.set(k, a);
+    }
+    for (const [k, a] of agg) {
+      const target = byAddr.get(a.to);
+      links.push({
+        id: `evm:${d.id}:${k}`,
+        source: idOf(a.from),
+        target: idOf(a.to),
+        text: `${a.amount.toLocaleString("en-US", { maximumFractionDigits: a.amount < 1 ? 6 : 2 })} ${a.symbol}`,
+        tone: target ? evmTone(target) : "var(--border)",
+      });
+    }
+  }
+  return { items, links };
+}
+
 /** Places each hop in its own column and orders wallets by where their funds came from, to cut crossing lines. */
-function layout(trace: TraceResult, dests: Dest[]) {
-  const items = [...trace.nodes.map((n) => ({ id: n.address, hop: n.hop })), ...dests.map((d) => ({ id: d.id, hop: d.hop }))];
+function layout(trace: TraceResult, dests: Dest[], evmItems: EvmItem[], evmLinks: EvmLink[]) {
+  const items = [
+    ...trace.nodes.map((n) => ({ id: n.address, hop: n.hop })),
+    ...dests.map((d) => ({ id: d.id, hop: d.hop })),
+    ...evmItems.map((it) => ({ id: it.id, hop: it.hop })),
+  ];
   const byHop = new Map<number, { id: string; hop: number }[]>();
   for (const it of items) byHop.set(it.hop, [...(byHop.get(it.hop) ?? []), it]);
   const parents = new Map<string, string[]>();
   for (const e of trace.edges) parents.set(e.to, [...(parents.get(e.to) ?? []), e.from]);
   for (const d of dests) parents.set(d.id, [d.from]);
+  for (const l of evmLinks) parents.set(l.target, [...(parents.get(l.target) ?? []), l.source]);
 
   const row = new Map<string, number>();
   const hops = [...byHop.keys()].sort((a, b) => a - b);
@@ -123,12 +167,14 @@ function pathTo(address: string, trace: TraceResult, hopOf: (a: string) => numbe
   return { nodes, edges };
 }
 
-function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
+function Graph({ trace, evm, expanded }: { trace: TraceResult; evm: EvmTrace[]; expanded: boolean }) {
   const [selected, setSelected] = useState<string | null>(null);
   const { fitView, getZoom, setViewport } = useReactFlow();
   const dests = useMemo(() => bridgeDests(trace), [trace]);
   const destById = useMemo(() => new Map(dests.map((d) => [d.id, d])), [dests]);
-  const { pos, hops } = useMemo(() => layout(trace, dests), [trace, dests]);
+  const { items: evmItems, links: evmLinks } = useMemo(() => evmGraph(dests, evm), [dests, evm]);
+  const evmById = useMemo(() => new Map(evmItems.map((it) => [it.id, it])), [evmItems]);
+  const { pos, hops } = useMemo(() => layout(trace, dests, evmItems, evmLinks), [trace, dests, evmItems, evmLinks]);
   const wrap = useRef<HTMLDivElement>(null);
   const perHop = useMemo(() => {
     const c = new Map<number, number>();
@@ -140,20 +186,31 @@ function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
     for (const d of dests) c.set(d.hop, (c.get(d.hop) ?? 0) + 1);
     return c;
   }, [dests]);
+  const evmPerHop = useMemo(() => {
+    const c = new Map<number, number>();
+    for (const it of evmItems) c.set(it.hop, (c.get(it.hop) ?? 0) + 1);
+    return c;
+  }, [evmItems]);
   const byAddr = useMemo(() => new Map(trace.nodes.map((n) => [n.address, n])), [trace]);
   const path = useMemo(() => {
     if (!selected) return null;
-    const dest = destById.get(selected);
+    const evmSel = evmById.get(selected);
+    const dest = evmSel?.dest ?? destById.get(selected);
     const p = pathTo(dest ? dest.from : selected, trace, (a) => byAddr.get(a)?.hop ?? 0);
-    // A selected wallet lights up its bridge exits; a selected destination lights up the path to it.
+    // A selected wallet lights up its bridge exits; a selected destination lights up the path to it,
+    // and everything it led to on Ethereum.
     for (const d of dests) {
-      if (d.from === selected || d.id === selected) {
+      if (d.from === selected || d.id === selected || d === dest) {
         p.nodes.add(d.id);
         p.edges.add(`${d.from}|${d.id}`);
       }
     }
+    if (dest) {
+      for (const it of evmItems) if (it.dest === dest) p.nodes.add(it.id);
+      for (const l of evmLinks) if (p.nodes.has(l.source) && p.nodes.has(l.target)) p.edges.add(l.id);
+    }
     return p;
-  }, [selected, trace, byAddr, dests, destById]);
+  }, [selected, trace, byAddr, dests, destById, evmById, evmItems, evmLinks]);
 
   /** Fit everything if it stays readable; otherwise start at a readable zoom from the top-left (the victim's side). */
   const readableView = useCallback(async () => {
@@ -185,6 +242,7 @@ function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
                 `Hop ${h}`,
                 perHop.get(h) && `${perHop.get(h)} wallet${perHop.get(h) === 1 ? "" : "s"}`,
                 exitsPerHop.get(h) && `${exitsPerHop.get(h)} bridged`,
+                evmPerHop.get(h) && `${evmPerHop.get(h)} on Ethereum`,
               ]
                 .filter(Boolean)
                 .join(" · "),
@@ -297,8 +355,8 @@ function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
         },
         draggable: false,
         connectable: false,
-        // Nothing leaves a destination node (yet), so its outgoing handle is hidden.
-        className: "rt-dest",
+        // Hide the outgoing handle unless the funds were followed further on Ethereum.
+        className: evmItems.some((it) => it.dest === d) ? undefined : "rt-dest",
         style: {
           background: "var(--surface)",
           color: "var(--foreground)",
@@ -317,8 +375,64 @@ function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
         targetPosition: "left" as Node["targetPosition"],
       };
     });
-    return [...headers, ...wallets, ...bridged];
-  }, [trace, pos, hops, path, selected, perHop, exitsPerHop, dests]);
+    const onEthereum: Node[] = evmItems.map((it) => {
+      const tone = evmTone(it.n);
+      const dim = path && !path.nodes.has(it.id);
+      const isSel = selected === it.id;
+      return {
+        id: it.id,
+        position: pos.get(it.id)!,
+        // An end point has nothing leaving it, so its outgoing handle is hidden.
+        className: it.n.stop ? "rt-dest" : undefined,
+        data: {
+          label: (
+            <div className="flex h-full flex-col justify-center text-left leading-tight">
+              <div className="flex items-center justify-between gap-2">
+                <span className="shrink-0 whitespace-nowrap font-mono text-[13px] font-medium">{shortAddress(it.n.address)}</span>
+                <span
+                  className="truncate rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
+                  style={{
+                    color: tone === "var(--border)" ? "var(--tone-bridge)" : tone,
+                    background: `color-mix(in srgb, ${tone === "var(--border)" ? "var(--tone-bridge)" : tone} 14%, transparent)`,
+                  }}
+                  title={it.n.label?.name}
+                >
+                  {it.n.label?.name ?? "Ethereum"}
+                </span>
+              </div>
+              <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-muted">
+                <span className="truncate font-medium text-foreground/80">{evmReceived(it.n, it.t)}</span>
+                {it.n.stop && (
+                  <span className="shrink-0" title={EVM_STOP_TEXT[it.n.stop]}>
+                    {it.n.stop === "no_outflows" ? "still here" : "end"}
+                  </span>
+                )}
+              </div>
+            </div>
+          ),
+        },
+        draggable: false,
+        connectable: false,
+        style: {
+          background: "var(--surface)",
+          color: "var(--foreground)",
+          border: `1px solid ${isSel ? "var(--tone-bridge)" : "var(--border)"}`,
+          borderLeft: `4px solid ${tone === "var(--border)" ? "var(--tone-neutral)" : tone}`,
+          boxShadow: isSel ? "0 0 0 3px color-mix(in srgb, var(--tone-bridge) 30%, transparent)" : "none",
+          borderRadius: 10,
+          width: NODE_W,
+          height: NODE_H,
+          padding: "0 12px",
+          opacity: dim ? 0.25 : 1,
+          cursor: "pointer",
+          transition: "opacity 150ms, box-shadow 150ms",
+        },
+        sourcePosition: "right" as Node["sourcePosition"],
+        targetPosition: "left" as Node["targetPosition"],
+      };
+    });
+    return [...headers, ...wallets, ...bridged, ...onEthereum];
+  }, [trace, pos, hops, path, selected, perHop, exitsPerHop, evmPerHop, dests, evmItems]);
 
   const edges: Edge[] = useMemo(() => {
     // Collapse repeated transfers between the same pair and token into one edge.
@@ -418,8 +532,29 @@ function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
         markerEnd: { type: MarkerType.ArrowClosed, color, width: 14, height: 14 },
       };
     });
-    return [...flowEdges, ...bridgeEdges];
-  }, [trace, path, byAddr, selected, dests]);
+    const ethEdges: Edge[] = evmLinks.map((l) => {
+      const on = path?.edges.has(l.id);
+      const notable = l.tone !== "var(--border)" && l.tone !== "var(--tone-neutral)";
+      const color = on ? "var(--accent)" : notable ? l.tone : "var(--tone-neutral)";
+      return {
+        id: l.id,
+        source: l.source,
+        target: l.target,
+        type: "smoothstep",
+        pathOptions: { borderRadius: 14 },
+        label: evmLinks.length <= MAX_LABELED_EDGES || on ? l.text : undefined,
+        labelStyle: { fill: "var(--foreground)", fontSize: 11, fontWeight: 500 },
+        labelBgStyle: { fill: "var(--background)", fillOpacity: 0.9 },
+        labelBgPadding: [6, 3] as [number, number],
+        labelBgBorderRadius: 4,
+        labelShowBg: true,
+        style: { stroke: color, strokeWidth: on ? 2.5 : 1.5, opacity: path && !on ? 0.1 : notable ? 0.85 : 0.6 },
+        zIndex: on ? 10 : 0,
+        markerEnd: { type: MarkerType.ArrowClosed, color, width: 14, height: 14 },
+      };
+    });
+    return [...flowEdges, ...bridgeEdges, ...ethEdges];
+  }, [trace, path, byAddr, selected, dests, evmLinks]);
 
   const onNodeClick = useCallback((_: unknown, node: Node) => {
     if (!node.id.startsWith("header-")) setSelected((s) => (s === node.id ? null : node.id));
@@ -427,6 +562,7 @@ function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
 
   const sel = selected ? byAddr.get(selected) : undefined;
   const selDest = selected ? destById.get(selected) : undefined;
+  const selEvm = selected ? evmById.get(selected) : undefined;
   const selSince = selected
     ? Math.min(...trace.edges.filter((e) => e.to === selected).map((e) => e.timestamp))
     : undefined;
@@ -465,6 +601,8 @@ function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
                 ? "transparent"
                 : destById.has(n.id)
                   ? MINIMAP_COLOR["var(--tone-bridge)"]
+                  : evmById.has(n.id)
+                    ? (MINIMAP_COLOR[evmTone(evmById.get(n.id)!.n)] ?? "#7c828c")
                   : (MINIMAP_COLOR[nodeTone(byAddr.get(n.id)!).border] ?? "#7c828c")
             }
             nodeBorderRadius={6}
@@ -476,6 +614,11 @@ function Graph({ trace, expanded }: { trace: TraceResult; expanded: boolean }) {
         {selDest && (
           <Panel position="top-right">
             <BridgePanel d={selDest} onClose={() => setSelected(null)} />
+          </Panel>
+        )}
+        {selEvm && (
+          <Panel position="top-right">
+            <EvmPanel it={selEvm} onClose={() => setSelected(null)} />
           </Panel>
         )}
         {sel && (
@@ -578,6 +721,40 @@ function BridgePanel({ d, onClose }: { d: Dest; onClose: () => void }) {
   );
 }
 
+/** Details for an address reached on Ethereum after a bridge. */
+function EvmPanel({ it, onClose }: { it: EvmItem; onClose: () => void }) {
+  const { n, t } = it;
+  return (
+    <div className="w-72 max-w-[80vw] rounded-lg border border-border bg-surface p-4 text-sm shadow-lg">
+      <div className="flex items-start justify-between gap-2">
+        <p className="font-semibold">On Ethereum · hop {n.hop} after the bridge</p>
+        <button type="button" onClick={onClose} className="text-muted hover:text-foreground" aria-label="Close details">
+          ✕
+        </button>
+      </div>
+      <div className="mt-2">
+        <Address address={n.address} chars={6} href={etherscanAddress(n.address)} />
+      </div>
+      {n.label && (
+        <p className="mt-2" style={{ color: n.label.kind === "exchange" ? "var(--tone-exchange)" : undefined }}>
+          {n.label.name}
+          {n.label.source === "Blockscout" && <span className="text-muted"> (Blockscout tag)</span>}
+        </p>
+      )}
+      <p className="mt-2">
+        <span className="text-muted">Received: </span>
+        {evmReceived(n, t)}
+      </p>
+      {n.stop && <p className="mt-2 text-muted">{EVM_STOP_TEXT[n.stop]}</p>}
+      <div className="mt-3 text-xs">
+        <a href={etherscanAddress(n.address)} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+          Open in Etherscan ↗
+        </a>
+      </div>
+    </div>
+  );
+}
+
 /** Buttons above the canvas, so they never cover the graph. */
 function Toolbar({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
   const { fitView } = useReactFlow();
@@ -606,7 +783,7 @@ function Toolbar({ expanded, onToggle }: { expanded: boolean; onToggle: () => vo
   );
 }
 
-export function FlowGraph({ trace }: { trace: TraceResult }) {
+export function FlowGraph({ trace, evm = [] }: { trace: TraceResult; evm?: EvmTrace[] }) {
   const [expanded, setExpanded] = useState(false);
   const tallest = useMemo(() => {
     const counts = new Map<number, number>();
@@ -640,7 +817,7 @@ export function FlowGraph({ trace }: { trace: TraceResult }) {
         >
           <Toolbar expanded={expanded} onToggle={() => setExpanded((v) => !v)} />
           <div className="min-h-0 flex-1">
-            <Graph trace={trace} expanded={expanded} />
+            <Graph trace={trace} evm={evm} expanded={expanded} />
           </div>
         </div>
       </ReactFlowProvider>

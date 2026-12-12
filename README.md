@@ -10,7 +10,7 @@ Ravens remember faces. Raven Tracer remembers where every coin went.
 
 **Every dollar figure on the site comes from the CoinGecko API:** live and historical prices, onchain (GeckoTerminal) prices and pool liquidity for long-tail Solana tokens, and token trust data. 8 endpoints, listed in [Powered by the CoinGecko API](#powered-by-the-coingecko-api).
 
-Live: https://raventracer.vercel.app · Demo video: https://youtu.be/jkN2Pi8Ox4Y · Spec: [SPEC.md](SPEC.md)
+Live: https://raventracer.vercel.app · Demo video: https://youtu.be/IEfU8_J396Q · Spec: [SPEC.md](SPEC.md)
 
 **Try it without a wallet of your own:** the home page has ready-made examples, or open them directly:
 

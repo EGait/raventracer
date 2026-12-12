@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="500">
+<rect width="1500" height="500" fill="#F7F6F2"/>
+<line x1="1140" y1="110" x2="1250" y2="190" stroke="#D6D3C8" stroke-width="3"/><line x1="1250" y1="190" x2="1380" y2="120" stroke="#D6D3C8" stroke-width="3"/><line x1="1380" y1="120" x2="1440" y2="260" stroke="#D6D3C8" stroke-width="3"/><line x1="1250" y1="190" x2="1230" y2="340" stroke="#D6D3C8" stroke-width="3"/><line x1="1230" y1="340" x2="1390" y2="400" stroke="#D6D3C8" stroke-width="3"/><line x1="1440" y1="260" x2="1390" y2="400" stroke="#D6D3C8" stroke-width="3"/><circle cx="1140" cy="110" r="9" fill="#F7F6F2" stroke="#5D636E" stroke-width="3"/><circle cx="1250" cy="190" r="9" fill="#F7F6F2" stroke="#5D636E" stroke-width="3"/><circle cx="1380" cy="120" r="9" fill="#F7F6F2" stroke="#5D636E" stroke-width="3"/><circle cx="1440" cy="260" r="9" fill="#F7F6F2" stroke="#5D636E" stroke-width="3"/><circle cx="1230" cy="340" r="9" fill="#F7F6F2" stroke="#5D636E" stroke-width="3"/><circle cx="1390" cy="400" r="14" fill="#D13A40" stroke="#D13A40" stroke-width="3"/>
+<svg x="470" y="120" width="115" height="120" viewBox="6 2 92 96">
+  <defs>
+    <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+      <rect x="0" y="0" width="100" height="100" fill="#fff"/>
+      <path transform="translate(20 22) scale(.72)" d="M14 66 C8 48 14 28 32 18 C44 11 58 12 66 20 C70 23 72 26 74 28 C82 31 91 36 98 43 C99 44 98.5 46.5 97 47 C92 46.5 84 47 76 48.5 C78 50 78 52 76 53 Q70 56 64 55 Q68 59 67 62 Q61 61 56 60 Q59 65 58 68 Q52 66 47 64 Q49 69 48 74 C36 76 22 74 14 66 Z" fill="#000" stroke="#000" stroke-width="10"/>
+    </mask>
+  </defs>
+  <path d="M50 7 L85 19 V46 C85 69 70 83 50 93 C30 83 15 69 15 46 V19 Z" fill="none" stroke="#E5484D" stroke-width="6" stroke-linejoin="round" mask="url(#cut)"/>
+  <g transform="translate(20 22) scale(.72)">
+    <path d="M14 66 C8 48 14 28 32 18 C44 11 58 12 66 20 C70 23 72 26 74 28 C82 31 91 36 98 43 C99 44 98.5 46.5 97 47 C92 46.5 84 47 76 48.5 C78 50 78 52 76 53 Q70 56 64 55 Q68 59 67 62 Q61 61 56 60 Q59 65 58 68 Q52 66 47 64 Q49 69 48 74 C36 76 22 74 14 66 Z" fill="#0E0F13"/>
+    <path d="M75 46.6 Q81.5 45.6 88 45.1" stroke="#F4F3EF" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+    <circle cx="60" cy="29" r="4.2" fill="#E5484D"/>
+  </g>
+</svg>
+<text x="605" y="210" font-family="Arial, sans-serif" font-weight="800" font-size="72" letter-spacing="-2" fill="#14161C">Raven Tracer</text>
+<text x="472" y="295" font-family="Arial, sans-serif" font-size="34" fill="#5D636E">See where your Solana money goes.</text>
+<text x="472" y="345" font-family="Arial, sans-serif" font-size="24" fill="#D13A40">Free. Read-only. Never asks for keys.</text>
+</svg>

@@ -58,7 +58,7 @@ Raven Tracer started on 30 Nov 2026 as a stolen-funds tracer. Everything below w
 
 Code: `lib/coingecko.ts`, `lib/money/*`, `components/money/*`, `app/api/money/route.ts`, `app/money/[wallet]/page.tsx`; for the tracer additions, `lib/prices.ts`, `lib/tokenRisk.ts`, `lib/programs.ts`, `lib/trace/programs.json`, `lib/trace/rules.ts`, `app/api/trace/tokens/route.ts`, `components/trace/*`.
 
-### Since submission (8–11 Dec 2026)
+### Since submission (8–12 Dec 2026)
 
 The entry was submitted on 7 Dec. These changes came after it:
 
@@ -66,6 +66,7 @@ The entry was submitted on 7 Dec. These changes came after it:
 - **New home page.** A short intro, then Spending and Trace as two equal cards side by side, with their address boxes lined up and clearly labelled. The header's Spending and Trace links open each tool on its own (`/?tab=money`, `/?tab=trace`).
 - **No wallet connection at all.** The old "Connect wallet" button was removed; every tool works from a pasted address or `.sol` name.
 - **Privacy policy and terms** (`/privacy`, `/terms`), plus a footer with CoinGecko attribution.
+- **Cross-chain: where bridged funds landed.** When funds leave Solana through a bridge (Wormhole, deBridge, Mayan, Circle CCTP, Allbridge), the trace now shows which chain, address and transaction they arrived at, looked up from the bridge's own records. See [Bridges and cross-chain](#bridges-and-cross-chain).
 - **Personal report preview** at [/report](https://raventracer.vercel.app/report): a "coming soon" page describing the paid report (see [Coming next](#coming-next)). It takes no payments and collects no data.
 
 ## How the CoinGecko API is used
@@ -96,15 +97,49 @@ Wallet data comes straight from Solana mainnet through Helius (`lib/helius.ts`):
 - **Exchanges:** recipients are checked against a table of exchange addresses, each with a published source (see [Labels](#labels)).
 - **Token mints:** `getMultipleAccounts` reads each traced token's mint and freeze authority and its Token-2022 extensions, and DAS `getAssetBatch` gives names and symbols.
 - **Programs:** every ID in `lib/trace/programs.json` is checked to be an executable program on mainnet (`npm run programs:check`).
+- **Bridges:** each parsed transaction's instructions (including inner, CPI instructions) are checked against the known bridge programs, so a deposit into a bridge vault is recognised as funds leaving Solana (see [Bridges and cross-chain](#bridges-and-cross-chain)).
 - **`.sol` names:** resolved to the owning wallet through the Solana Name Service's public SDK proxy (`lib/sns.ts`), cached for an hour.
 
 ## Tracing stolen funds
 
-Paste a drained wallet at `/trace/[wallet]`. Raven Tracer follows outgoing funds up to four hops, stops at exchanges, bridges, mixers and known programs, and lists every endpoint with the transaction signatures, so a victim can report deposit addresses to the exchange while there's still time to freeze them. NFT marketplace activity is ignored so trades don't look like theft.
+Paste a drained wallet at `/trace/[wallet]`. Raven Tracer follows outgoing funds up to four hops, stops at exchanges, mixers and known programs, and lists every endpoint with the transaction signatures, so a victim can report deposit addresses to the exchange while there's still time to freeze them. When funds go into a bridge, it looks up where they landed on the other chain. NFT marketplace activity is ignored so trades don't look like theft.
 
 After the trace, the page prices what left the wallet (then and now) and checks every token that moved. That runs as a second request (`POST /api/trace/tokens`), so a slow price source never holds up the trace itself.
 
 Planned, not built yet: saved public incident reports, and a shared drainer watchlist with admin review (see SPEC.md).
+
+## Bridges and cross-chain
+
+Thieves often move funds off Solana through a bridge. Bridge deposits land in vaults and program-owned accounts, not at the bridge's address, so Raven Tracer spots them by **program**: a transaction that calls a known bridge program (directly or as an inner instruction) and costs the traced wallet funds is a **bridge exit**. The vault isn't followed as if it were a wallet. Transactions where the wallet only *receives* bridged funds aren't exits.
+
+For each exit, Raven Tracer asks the bridge where the funds went. All of these APIs are free and need no key:
+
+| Bridge | Solana programs (in `lib/trace/programs.json`) | Looked up with |
+|---|---|---|
+| Wormhole | Core, Token Bridge | Wormholescan operations API |
+| deBridge | DLN source and destination | deBridge DLN order API |
+| Mayan | Swift, Swift v2, MCTP, Fast MCTP, Wormhole Swap, Blink | Mayan Explorer API |
+| Circle CCTP | V1 and V2 MessageTransmitter and TokenMessengerMinter | Circle Iris API v2 (Solana is CCTP domain 5) |
+| Allbridge Core | CCTP route, LI.FI Intents route | LI.FI (Allbridge has no public status API) |
+
+Every bridge a transaction calls is asked in turn, most specific first (Mayan and Allbridge run on top of CCTP and Wormhole), then LI.FI's status API as a fallback for anything else. Each program ID comes from the bridge's official docs, with the link in its `source` field.
+
+What the trace shows:
+
+- **Flow graph:** a node for each destination (chain badge, address) joined by a dashed line named after the bridge. Click it for the details and explorer links.
+- **"Where the funds ended up"**, the timeline and the PDF/CSV downloads: one row per bridge exit with the destination chain, address, amount, status and which API answered ("via Circle Iris").
+- **Wording:** "Arrived on Base" only when a bridge API returned the destination transaction. Otherwise "Bridged out, destination not confirmed yet", or "The bridge reports this transfer was refunded". Never a verdict.
+- The loss estimate counts funds the starting wallet sent straight into a bridge.
+
+Limits: Raven Tracer doesn't follow funds on the other chain yet; the destination address is where to look next, in that chain's explorer. Bridge lookups run alongside the trace (3 at a time, up to 8 seconds each, inside the trace's time limit); one that doesn't answer in time shows as "not confirmed yet", and a bridge API failing never fails the trace. Final answers are cached for 7 days, pending ones for 60 seconds. Bridges not in the table (Across, Relay and others) aren't detected yet.
+
+Check one transaction by hand, using the same code as the trace:
+
+```bash
+npm run bridge:check -- <solana signature> [sending wallet]
+```
+
+Code: `lib/bridges/*` (detection, one resolver per bridge, chain IDs), `lib/trace/engine.ts`, `components/trace/FlowGraph.tsx`, `scripts/check-bridge.mts`.
 
 ## Labels
 
@@ -113,7 +148,7 @@ Labels are the weakest part of any on-chain tool, so Raven Tracer is strict abou
 What's loaded today:
 
 - **OKX: 16,050 addresses**, from OKX's own proof-of-reserves file. Each Solana address signed "I am an OKX address" and Raven Tracer verifies every ed25519 signature before importing it.
-- **Known programs: 116**, in `lib/trace/programs.json`: Jupiter's published program-to-name list (fetched 7 Dec 2026), Solana's system programs, Jupiter V6, deBridge and Wormhole, each with its source.
+- **Known programs: 128**, in `lib/trace/programs.json`: Jupiter's published program-to-name list (fetched 7 Dec 2026), Solana's system programs, Jupiter V6, and the bridge programs of Wormhole, deBridge, Mayan, Circle CCTP and Allbridge Core, each with its source.
 - **Patterns, not labels:** "likely deposit address" is Raven Tracer's own guess from the transfers, shown as "looks like", with the transactions behind it.
 - Hand-curated `labels.csv`: empty for now.
 
@@ -133,6 +168,7 @@ Reason codes: `DR01` funds direct from a confirmed victim · `DR02` within 2 hop
 - **Ask for a human review.** A free request form at the end of a trace, for when the automatic trace isn't enough. It will never ask for a fee, a seed phrase or a wallet signature.
 - **Personal scam report (paid).** A written report on a drained wallet: where the funds went, linked wallets, known scam labels and who to report it to. Paid in USDC on Solana (wallet or Solana Pay QR); the only thing you sign is the payment. Information only: it never promises to recover funds. The free trace stays free. Preview page: [/report](https://raventracer.vercel.app/report).
 - **More exchange labels.** Exchange main wallets learned from their known deposit addresses, so deposit addresses that aren't in any published list can still be recognised.
+- **Follow funds on other chains.** Pick up where a bridge handoff ends: trace the destination address on Ethereum, Base and other EVM chains, and add more bridges (Across, Relay) and the EVM-to-Solana direction.
 - **Fresh-wallet check.** Flag wallets created minutes before they received stolen funds, and wallets that share a funder.
 
 ## Stack
@@ -156,6 +192,7 @@ Apply the schema by running `supabase/migrations/0001_init.sql` in the Supabase 
 | `COINGECKO_API_KEY` | Prices and token data. Demo and paid keys both work; the plan is detected automatically. |
 | `COINGECKO_PLAN` | Optional. `pro` or `demo` to skip auto-detection. |
 | `JUPITER_API_KEY` | Optional. A free Jupiter key raises the fallback price API's rate limit; it works without one. |
+| `LIFI_API_KEY` | Optional. Raises the rate limit of LI.FI's status API, the fallback for bridge lookups; it works without one. |
 | `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public reads |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-side writes and the response cache |
 | `ADMIN_PASSWORD` | `/admin` (planned) |
@@ -168,7 +205,10 @@ Without a CoinGecko key the money page still loads, but shows "Prices are unavai
 npm run typecheck && npm run lint && npm run build
 ```
 
-CI runs the same three on every push to `main` and every PR.
+CI runs the same three on every push to `main` and every PR. With a `HELIUS_API_KEY` in `.env.local`:
+
+- `npm run programs:check`: every known program ID is unique, has a source, and is an executable program on mainnet.
+- `npm run bridge:check -- <signature>`: runs bridge detection and the lookups on one transaction.
 
 ## Shared tables
 

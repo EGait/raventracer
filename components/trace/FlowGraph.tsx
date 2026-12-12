@@ -59,13 +59,35 @@ function receivedSummary(n: TraceNode): string {
   return `${parts.slice(0, 2).join(" + ")} +${parts.length - 2} more`;
 }
 
-/** Where bridged funds landed (or were headed): one graph node per handoff, a column after the sender. */
-type Dest = { id: string; from: string; hop: number; h: BridgeHandoff };
+/**
+ * Where bridged funds landed (or were headed): one graph node per handoff, a column after the sender.
+ * Handoffs with no known destination are merged per sender, bridge and token (`count` > 1), so a
+ * wallet that bridged out 36 times shows one box, not a column of 36 "not known yet".
+ */
+type Dest = { id: string; from: string; hop: number; h: BridgeHandoff; count: number };
 
 function bridgeDests(trace: TraceResult): Dest[] {
-  return trace.nodes.flatMap((n) =>
-    (n.bridgeOut ?? []).map((h) => ({ id: `bridge:${h.srcSignature}:${n.address}`, from: n.address, hop: n.hop + 1, h })),
-  );
+  const out: Dest[] = [];
+  const open = new Map<string, Dest>();
+  for (const n of trace.nodes) {
+    for (const h of n.bridgeOut ?? []) {
+      if (h.dest) {
+        out.push({ id: `bridge:${h.srcSignature}:${n.address}`, from: n.address, hop: n.hop + 1, h, count: 1 });
+        continue;
+      }
+      const key = `${n.address}|${h.bridge}|${h.mint}`;
+      const g = open.get(key);
+      if (g) {
+        g.h = { ...g.h, amount: g.h.amount + h.amount };
+        g.count++;
+      } else {
+        const d = { id: `bridge:${h.srcSignature}:${n.address}`, from: n.address, hop: n.hop + 1, h, count: 1 };
+        open.set(key, d);
+        out.push(d);
+      }
+    }
+  }
+  return out;
 }
 
 /** Ethereum addresses after a bridge destination: columns continue from the destination node. */
@@ -335,7 +357,7 @@ function Graph({ trace, evm, expanded }: { trace: TraceResult; evm: EvmTrace[]; 
             <div className="flex h-full flex-col justify-center text-left leading-tight">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-[13px] font-medium">
-                  {d.h.dest ? shortAddress(d.h.dest.address) : "Not known yet"}
+                  {d.h.dest ? shortAddress(d.h.dest.address) : d.count > 1 ? `${BRIDGE_NAME[d.h.bridge]} · ${d.count} transfers` : "Not known yet"}
                 </span>
                 <span
                   className="truncate rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide"

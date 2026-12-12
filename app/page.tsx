@@ -74,6 +74,13 @@ function TraceFeature({ variant }: { variant: Variant }) {
         href="/trace/J3UHdzqU8q38SjDtFcprcrt9d8Fv8w2NxMbxkc8AAYLG?since=1777334400"
         label="Trace it from 28 Apr 2026"
       />
+      <ExampleWallet
+        intro="Or one that bridged to Ethereum:"
+        className="mt-1"
+        address="9dpS81HNtoVnQFQPwZwKTbC5FgSSGofujaqVMSMPjQGg"
+        href="/trace/9dpS81HNtoVnQFQPwZwKTbC5FgSSGofujaqVMSMPjQGg?since=1796989571"
+        label="Trace it from 11 Dec 2026"
+      />
     </Feature>
   );
 }

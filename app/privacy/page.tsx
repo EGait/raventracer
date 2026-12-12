@@ -61,7 +61,9 @@ export default function Privacy() {
 
       <h2>Changes and contact</h2>
       <p>
-        If this policy changes, we&apos;ll update this page and the date above. Questions:{" "}
+        If this policy changes, we&apos;ll update this page and the date above. Questions: email{" "}
+        <a href="mailto:raventracer.app@gmail.com">raventracer.app@gmail.com</a>, message{" "}
+        <a href="https://x.com/RavenTracerApp">@RavenTracerApp</a> on X, or{" "}
         <a href="https://github.com/EGait/raventracer/issues">open an issue on GitHub</a>.
       </p>
     </LegalPage>

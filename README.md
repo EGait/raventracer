@@ -205,6 +205,12 @@ Reason codes: `DR01` funds direct from a confirmed victim · `DR02` within 2 hop
 - **Solana Seeker app.** Raven Tracer as an app for Solana Mobile's Seeker phone and dApp Store, after the move to its own domain.
 - **Fresh-wallet check.** Flag wallets created minutes before they received stolen funds, and wallets that share a funder.
 
+## Contact
+
+- Email: [raventracer.app@gmail.com](mailto:raventracer.app@gmail.com)
+- X: [@RavenTracerApp](https://x.com/RavenTracerApp)
+- Bugs and ideas: [GitHub issues](https://github.com/EGait/raventracer/issues)
+
 ## Stack
 
 Next.js (App Router) + TypeScript + Tailwind · CoinGecko API (prices, onchain data, token trust) · Helius (Solana) · bridge APIs (Wormholescan, deBridge, Mayan, Circle, LI.FI) · Etherscan / Routescan and Blockscout (Ethereum) · Supabase (Postgres) · Vercel

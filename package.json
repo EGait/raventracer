@@ -10,7 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "labels:check": "node scripts/seed-labels.mts",
     "labels:seed": "node --env-file-if-exists=.env.local scripts/seed-labels.mts --write",
-    "programs:check": "node --env-file-if-exists=.env.local scripts/check-programs.mts"
+    "programs:check": "node --env-file-if-exists=.env.local scripts/check-programs.mts",
+    "bridge:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/check-bridge.mts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

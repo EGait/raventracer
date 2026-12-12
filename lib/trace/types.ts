@@ -43,7 +43,7 @@ export type StopReason =
   | "fetch_failed" // Helius kept erroring for this wallet
   | "bridged"; // everything it sent went into a bridge, toward another chain
 
-export type BridgeName = "wormhole" | "debridge" | "mayan" | "cctp" | "allbridge" | "unknown";
+export type BridgeName = "wormhole" | "debridge" | "mayan" | "cctp" | "allbridge" | "relay" | "unknown";
 
 /**
  * Funds leaving Solana through a bridge, and where the bridge says they landed.

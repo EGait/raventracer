@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 type Program = { id: string; name: string; kind: string; source: string; bridge?: string };
 const { programs } = JSON.parse(readFileSync("lib/trace/programs.json", "utf8")) as { programs: Program[] };
 const KINDS = new Set(["system", "dex", "aggregator", "launchpad", "bridge"]);
-const BRIDGES = new Set(["wormhole", "debridge", "mayan", "cctp", "allbridge"]);
+const BRIDGES = new Set(["wormhole", "debridge", "mayan", "cctp", "allbridge", "relay"]);
 const errors: string[] = [];
 const seen = new Set<string>();
 for (const p of programs) {

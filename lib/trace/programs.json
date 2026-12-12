@@ -66,6 +66,13 @@
    "bridge": "wormhole"
   },
   {
+   "id": "99vQwtBwYtrqqD9YSXbdum3KBdxPAVxYTaQ3cfnJSrN2",
+   "name": "Relay Depository",
+   "kind": "bridge",
+   "source": "https://docs.relay.link/references/protocol/contracts/solana-depository",
+   "bridge": "relay"
+  },
+  {
    "id": "mayan34VedncxdK2XobtvWFDXQASUTBXhUVzt2kKgny",
    "name": "Mayan Swift v2",
    "kind": "bridge",

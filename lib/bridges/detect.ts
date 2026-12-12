@@ -37,7 +37,7 @@ export type BridgeExit = {
 };
 
 /** Mayan and Allbridge call CCTP or Wormhole under the hood, so the most specific bridge wins. */
-const PRIORITY: BridgeName[] = ["mayan", "allbridge", "cctp", "debridge", "wormhole"];
+const PRIORITY: BridgeName[] = ["mayan", "allbridge", "relay", "cctp", "debridge", "wormhole"];
 
 const NATIVE = "SOL";
 const WSOL = "So11111111111111111111111111111111111111112";

@@ -40,6 +40,7 @@ export const BRIDGE_NAME: Record<BridgeName, string> = {
   mayan: "Mayan",
   cctp: "Circle CCTP",
   allbridge: "Allbridge",
+  relay: "Relay",
   unknown: "a bridge",
 };
 

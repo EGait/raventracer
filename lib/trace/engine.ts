@@ -57,6 +57,61 @@ function limiter(n: number) {
   };
 }
 
+const WSOL_MINT = "So11111111111111111111111111111111111111112";
+/** SOL and wrapped SOL are the same money. */
+const asset = (mint: string) => (mint === WSOL_MINT ? SOL_MINT : mint);
+
+/**
+ * Caps what `wallet` "sent" in one transaction at what it actually lost, per asset, from its net balance
+ * changes. Flash loans (borrow, use, repay), pool deposits withdrawn in the same breath and other round
+ * trips otherwise show as millions sent to a lending pool. Recipients that sent the same asset back in
+ * this transaction are round-trip partners: the real loss goes to the other recipients first.
+ * An asset the wallet didn't lose any of is dropped.
+ */
+function netOfReturns(wallet: string, tx: HeliusTx, out: Outflow[]): Outflow[] {
+  if (out.length === 0 || !tx.accountData?.length) return out;
+  const delta = new Map<string, number>();
+  const add = (a: string, v: number) => delta.set(a, (delta.get(a) ?? 0) + v);
+  for (const acc of tx.accountData) {
+    if (acc.account === wallet) add(SOL_MINT, acc.nativeBalanceChange / 1e9);
+    for (const t of acc.tokenBalanceChanges ?? []) {
+      if (t.userAccount === wallet) add(asset(t.mint), Number(t.rawTokenAmount.tokenAmount) / 10 ** t.rawTokenAmount.decimals);
+    }
+  }
+  if (tx.feePayer === wallet && tx.fee) add(SOL_MINT, tx.fee / 1e9);
+
+  const returners = new Set<string>();
+  for (const t of tx.nativeTransfers ?? []) if (t.toUserAccount === wallet) returners.add(`${SOL_MINT}|${t.fromUserAccount}`);
+  for (const t of tx.tokenTransfers ?? []) if (t.toUserAccount === wallet) returners.add(`${asset(t.mint)}|${t.fromUserAccount}`);
+
+  const kept: Outflow[] = [];
+  const byAsset = new Map<string, Outflow[]>();
+  for (const o of out) {
+    if (o.kind === "NFT") kept.push(o);
+    else byAsset.set(asset(o.mint), [...(byAsset.get(asset(o.mint)) ?? []), o]);
+  }
+  for (const [a, list] of byAsset) {
+    const sent = list.reduce((s, o) => s + o.amount, 0);
+    // Rounding slack: a plain transfer's balance change can differ from the amount by rent or decimals.
+    let lost = Math.min(sent, Math.max(0, -(delta.get(a) ?? 0)));
+    if (lost >= sent * 0.999) {
+      kept.push(...list);
+      continue;
+    }
+    if (lost <= 0) continue;
+    const firstPass = list.filter((o) => !returners.has(`${a}|${o.to}`));
+    const secondPass = list.filter((o) => returners.has(`${a}|${o.to}`));
+    for (const group of [firstPass, secondPass]) {
+      const total = group.reduce((s, o) => s + o.amount, 0);
+      if (!total || lost <= 0) continue;
+      const share = Math.min(1, lost / total);
+      for (const o of group) kept.push({ ...o, amount: o.amount * share });
+      lost -= total * share;
+    }
+  }
+  return kept;
+}
+
 /**
  * Outgoing transfers from `wallet` at or after `after`. Swaps are skipped: value stays in the wallet.
  * A transaction that calls a bridge program and costs the wallet funds is a bridge exit instead: the
@@ -91,9 +146,10 @@ function extractOutflows(
       marketplace.push(tx);
       continue;
     }
+    const txOut: Outflow[] = [];
     (tx.nativeTransfers ?? []).forEach((t, i) => {
       if (t.fromUserAccount !== wallet || !t.toUserAccount || t.toUserAccount === wallet) return;
-      outflows.push({
+      txOut.push({
         id: `${tx.signature}:n${i}`,
         from: wallet,
         to: t.toUserAccount,
@@ -107,7 +163,7 @@ function extractOutflows(
     (tx.tokenTransfers ?? []).forEach((t, i) => {
       if (t.fromUserAccount !== wallet || !t.toUserAccount || t.toUserAccount === wallet) return;
       const kind: TransferKind = isNft(t.tokenStandard, t.tokenAmount) ? "NFT" : "SPL";
-      outflows.push({
+      txOut.push({
         id: `${tx.signature}:t${i}`,
         from: wallet,
         to: t.toUserAccount,
@@ -118,6 +174,7 @@ function extractOutflows(
         signature: tx.signature,
       });
     });
+    outflows.push(...netOfReturns(wallet, tx, txOut));
   }
   return { outflows, swaps, marketplace, exits };
 }

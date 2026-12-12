@@ -149,7 +149,7 @@ When a bridge confirms the funds arrived on Ethereum, the trace page follows the
 - **Up to 3 hops and 20 addresses**, stopping at exchanges, smart contracts (DEXes, apps, other bridges) and busy addresses. ETH under 0.001 isn't followed.
 - **Exchange names** come from Blockscout's public name tags (its metadata service). An address tagged as an exchange hot wallet or deposit address stops the trace and is called out as the place to report; DEX routers, which are also tagged "exchange", are treated as apps. Shown as "(Blockscout tag)", not as a verdict.
 - **History** comes from Routescan's free, keyless Etherscan-compatible API; with an optional free `ETHERSCAN_API_KEY`, Etherscan is the fallback. Whether an address is a contract is read from the chain (`eth_getCode` on a public RPC).
-- Shown in a "Followed on Ethereum" section (each transfer with Etherscan links, and where each branch ended) and in the PDF and CSV.
+- Shown in the flow graph (the columns continue from the Ethereum destination node, exchanges in green), in a "Followed on Ethereum" section (each transfer with Etherscan links, and where each branch ended) and in the PDF and CSV.
 
 Not covered yet: other EVM chains (Base, Arbitrum and the rest need a free API key from a provider that covers them), swaps inside Ethereum (a DEX is treated as an end point), and funds bridged from Ethereum back to Solana. Base is not followed on purpose for now.
 

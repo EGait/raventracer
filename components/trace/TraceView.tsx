@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Address } from "@/components/Address";
 import { DownloadButtons } from "@/components/DownloadButtons";
 import { SinceControls } from "@/components/SinceControls";
@@ -74,7 +74,7 @@ export function TraceView({ wallet, since }: { wallet: string; since?: string })
 function TraceBody({ trace }: { trace: TraceResult }) {
   const tokenState = useTokenReport(trace);
   const evmState = useEvmTraces(trace);
-  const evm = evmState.status === "done" ? evmState.traces : [];
+  const evm = useMemo(() => (evmState.status === "done" ? evmState.traces : []), [evmState]);
   const exchanges = trace.endpoints.filter((n) => n.label?.labelType === "exchange");
   const deposits = trace.nodes.filter((n) => n.hints?.some((h) => h.category === "exchange_deposit"));
   const handoffs = traceHandoffs(trace);
@@ -122,7 +122,7 @@ function TraceBody({ trace }: { trace: TraceResult }) {
       <section>
         <h2 className="text-lg font-semibold">Flow graph</h2>
         <p className="mb-3 text-sm text-muted">Columns are hops from the starting wallet. Click any wallet to highlight how the money reached it.</p>
-        <FlowGraph trace={trace} />
+        <FlowGraph trace={trace} evm={evm} />
       </section>
 
       <section className="grid gap-3 text-sm sm:grid-cols-4">

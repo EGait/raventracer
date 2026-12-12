@@ -66,7 +66,7 @@ The entry was submitted on 7 Dec. These changes came after it:
 - **New home page.** A short intro, then Spending and Trace as two equal cards side by side, with their address boxes lined up and clearly labelled. The header's Spending and Trace links open each tool on its own (`/?tab=money`, `/?tab=trace`).
 - **No wallet connection at all.** The old "Connect wallet" button was removed; every tool works from a pasted address or `.sol` name.
 - **Privacy policy and terms** (`/privacy`, `/terms`), plus a footer with CoinGecko attribution.
-- **Cross-chain: where bridged funds landed.** When funds leave Solana through a bridge (Wormhole, deBridge, Mayan, Circle CCTP, Allbridge), the trace now shows which chain, address and transaction they arrived at, looked up from the bridge's own records. See [Bridges and cross-chain](#bridges-and-cross-chain).
+- **Cross-chain: where bridged funds landed.** When funds leave Solana through a bridge (Wormhole, deBridge, Mayan, Circle CCTP, Allbridge), the trace now shows which chain, address and transaction they arrived at, looked up from the bridge's own records. Funds that arrived on **Ethereum** are followed further there, up to 3 hops, to an exchange where possible. See [Bridges and cross-chain](#bridges-and-cross-chain).
 - **Personal report preview** at [/report](https://raventracer.vercel.app/report): a "coming soon" page describing the paid report (see [Coming next](#coming-next)). It takes no payments and collects no data.
 
 ## How the CoinGecko API is used
@@ -131,7 +131,7 @@ What the trace shows:
 - **Wording:** "Arrived on Base" only when a bridge API returned the destination transaction. Otherwise "Bridged out, destination not confirmed yet", or "The bridge reports this transfer was refunded". Never a verdict.
 - The loss estimate counts funds the starting wallet sent straight into a bridge.
 
-Limits: Raven Tracer doesn't follow funds on the other chain yet; the destination address is where to look next, in that chain's explorer. Bridge lookups run alongside the trace (3 at a time, up to 8 seconds each, inside the trace's time limit); one that doesn't answer in time shows as "not confirmed yet", and a bridge API failing never fails the trace. Final answers are cached for 7 days, pending ones for 60 seconds. Bridges not in the table (Across, Relay and others) aren't detected yet.
+Limits: funds are followed further only on Ethereum (below); for other chains the destination address is where to look next, in that chain's explorer. Bridge lookups run alongside the trace (3 at a time, up to 8 seconds each, inside the trace's time limit); one that doesn't answer in time shows as "not confirmed yet", and a bridge API failing never fails the trace. Final answers are cached for 7 days, pending ones for 60 seconds. Bridges not in the table (Across, Relay and others) aren't detected yet.
 
 Check one transaction by hand, using the same code as the trace:
 
@@ -140,6 +140,26 @@ npm run bridge:check -- <solana signature> [sending wallet]
 ```
 
 Code: `lib/bridges/*` (detection, one resolver per bridge, chain IDs), `lib/trace/engine.ts`, `components/trace/FlowGraph.tsx`, `scripts/check-bridge.mts`.
+
+### Following funds on Ethereum
+
+When a bridge confirms the funds arrived on Ethereum, the trace page follows them from there (`POST /api/trace/evm`, run after the Solana trace so it never slows it down):
+
+- **Only the token that arrived.** The bridge's destination transaction receipt says exactly which token (or ETH) was delivered and in which block; only that token is followed from then on. Scammers send look-alike tokens ("USḎC") from look-alike addresses to poison wallet histories; those never match and are never followed.
+- **Up to 3 hops and 20 addresses**, stopping at exchanges, smart contracts (DEXes, apps, other bridges) and busy addresses. ETH under 0.001 isn't followed.
+- **Exchange names** come from Blockscout's public name tags (its metadata service). An address tagged as an exchange hot wallet or deposit address stops the trace and is called out as the place to report; DEX routers, which are also tagged "exchange", are treated as apps. Shown as "(Blockscout tag)", not as a verdict.
+- **History** comes from Routescan's free, keyless Etherscan-compatible API; with an optional free `ETHERSCAN_API_KEY`, Etherscan is the fallback. Whether an address is a contract is read from the chain (`eth_getCode` on a public RPC).
+- Shown in a "Followed on Ethereum" section (each transfer with Etherscan links, and where each branch ended) and in the PDF and CSV.
+
+Not covered yet: other EVM chains (Base, Arbitrum and the rest need a free API key from a provider that covers them), swaps inside Ethereum (a DEX is treated as an end point), and funds bridged from Ethereum back to Solana. Base is not followed on purpose for now.
+
+Check one address by hand:
+
+```bash
+npm run evm:check -- <0x address> [destination tx hash] [unix time]
+```
+
+Code: `lib/evm/*`, `app/api/trace/evm/route.ts`, `components/trace/EvmSection.tsx`, `scripts/check-evm.mts`.
 
 ## Labels
 
@@ -168,7 +188,7 @@ Reason codes: `DR01` funds direct from a confirmed victim · `DR02` within 2 hop
 - **Ask for a human review.** A free request form at the end of a trace, for when the automatic trace isn't enough. It will never ask for a fee, a seed phrase or a wallet signature.
 - **Personal scam report (paid).** A written report on a drained wallet: where the funds went, linked wallets, known scam labels and who to report it to. Paid in USDC on Solana (wallet or Solana Pay QR); the only thing you sign is the payment. Information only: it never promises to recover funds. The free trace stays free. Preview page: [/report](https://raventracer.vercel.app/report).
 - **More exchange labels.** Exchange main wallets learned from their known deposit addresses, so deposit addresses that aren't in any published list can still be recognised.
-- **Follow funds on other chains.** Pick up where a bridge handoff ends: trace the destination address on Ethereum, Base and other EVM chains, and add more bridges (Across, Relay) and the EVM-to-Solana direction.
+- **Follow funds on more chains.** Ethereum is done; next are Base, Arbitrum and other EVM chains, more bridges (Across, Relay), following swaps on Ethereum, and funds bridged back to Solana.
 - **Fresh-wallet check.** Flag wallets created minutes before they received stolen funds, and wallets that share a funder.
 
 ## Stack
@@ -193,6 +213,7 @@ Apply the schema by running `supabase/migrations/0001_init.sql` in the Supabase 
 | `COINGECKO_PLAN` | Optional. `pro` or `demo` to skip auto-detection. |
 | `JUPITER_API_KEY` | Optional. A free Jupiter key raises the fallback price API's rate limit; it works without one. |
 | `LIFI_API_KEY` | Optional. Raises the rate limit of LI.FI's status API, the fallback for bridge lookups; it works without one. |
+| `ETHERSCAN_API_KEY` | Optional. A free Etherscan key, used as the fallback for Ethereum history after a bridge (Routescan, keyless, is tried first). |
 | `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public reads |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-side writes and the response cache |
 | `ADMIN_PASSWORD` | `/admin` (planned) |
@@ -209,6 +230,7 @@ CI runs the same three on every push to `main` and every PR. With a `HELIUS_API_
 
 - `npm run programs:check`: every known program ID is unique, has a source, and is an executable program on mainnet.
 - `npm run bridge:check -- <signature>`: runs bridge detection and the lookups on one transaction.
+- `npm run evm:check -- <0x address> [destination tx]`: follows funds on Ethereum from one address (no key needed).
 
 ## Shared tables
 

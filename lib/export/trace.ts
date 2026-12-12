@@ -1,4 +1,4 @@
-import { STOP_TEXT, labelText } from "@/components/trace/labels";
+import { STOP_TEXT, bridgeLossTo, handoffRoute, handoffStatus, labelText, traceHandoffs } from "@/components/trace/labels";
 import { csvRows, esc, reportDocument, table, utc } from "@/lib/export/download";
 import { formatAmount, tokenSymbol } from "@/lib/tokens";
 import type { TokenReport, TraceNode, TraceResult } from "@/lib/trace/types";
@@ -36,6 +36,28 @@ function lossIndex(report: TokenReport | null) {
 export function traceCsv(t: TraceResult, report: TokenReport | null): string {
   const nodes = new Map(t.nodes.map((n) => [n.address, n]));
   const loss = lossIndex(report);
+  // A bridge exit is a row too: "To" is the destination on the other chain, when the bridge said.
+  const bridgeRows = traceHandoffs(t).map(({ from, h }) => [
+    utc(h.timestamp),
+    from.hop + 1,
+    from.address,
+    nodeLabel(from),
+    h.dest?.address ?? "",
+    [
+      `Bridge: ${handoffRoute(h)}`,
+      handoffStatus(h),
+      h.resolvedBy ? `via ${h.resolvedBy}` : "",
+      h.dest?.txHash ? `destination tx ${h.dest.txHash}` : "",
+    ]
+      .filter(Boolean)
+      .join(". "),
+    symbol(h.mint, report),
+    h.mint,
+    h.amount,
+    r2(loss.get(`${h.srcSignature}:${bridgeLossTo(h)}:${h.mint}`)),
+    h.srcSignature,
+    `https://solscan.io/tx/${h.srcSignature}`,
+  ]);
   return csvRows([
     ["Date (UTC)", "Hop", "From", "From label", "To", "To label", "Token", "Mint", "Amount", "USD at the time", "Signature", "Explorer"],
     ...t.edges.map((e) => [
@@ -52,6 +74,7 @@ export function traceCsv(t: TraceResult, report: TokenReport | null): string {
       e.signature,
       `https://solscan.io/tx/${e.signature}`,
     ]),
+    ...bridgeRows,
   ]);
 }
 
@@ -62,11 +85,12 @@ export function traceHtml(t: TraceResult, report: TokenReport | null, pageUrl: s
   const exchanges = t.endpoints.filter((n) => n.label?.labelType === "exchange");
   const deposits = t.nodes.filter((n) => n.hints?.some((h) => h.category === "exchange_deposit"));
   const lossTotal = report?.loss;
+  const handoffs = traceHandoffs(t);
 
   const stats = `<div class="stats">
   <div class="stat">Transfers traced<b>${t.edges.length}</b></div>
   <div class="stat">Wallets reached<b>${Math.max(0, t.nodes.length - 1)}</b></div>
-  <div class="stat">Endpoints<b>${t.endpoints.length}</b></div>
+  <div class="stat">Endpoints<b>${t.endpoints.length + handoffs.length}</b></div>
   ${lossTotal && lossTotal.totalAtTheft > 0 ? `<div class="stat">Taken, value at the time<b>${esc(usd(lossTotal.totalAtTheft))}</b></div>` : ""}
 </div>`;
 
@@ -98,16 +122,35 @@ ${table(
       : "";
 
   const endpoints = `<h2>Where the funds ended up</h2>
-<p class="muted">"Unlabeled" means we can't identify the wallet, not that it's safe.</p>
+<p class="muted">"Unlabeled" means we can't identify the wallet, not that it's safe.${
+    handoffs.length
+      ? " Rows with a chain name are funds that left Solana through a bridge: where the bridge's own records say they went. Raven Tracer doesn't follow them on that chain yet."
+      : ""
+  }</p>
 ${table(
   ["Wallet", { t: "Hop", num: true }, "Label", "Received", "Status"],
-  t.endpoints.map((n) => [
-    `<span class="mono">${esc(n.address)}</span>`,
-    String(n.hop),
-    esc(nodeLabel(n)) + (n.label?.reasonCodes.length ? ` <span class="muted">(${esc(n.label.reasonCodes.join(", "))})</span>` : ""),
-    esc(received(n, report)),
-    esc(n.stop ? STOP_TEXT[n.stop] : ""),
-  ]),
+  [
+    ...t.endpoints.map((n) => [
+      `<span class="mono">${esc(n.address)}</span>`,
+      String(n.hop),
+      esc(nodeLabel(n)) + (n.label?.reasonCodes.length ? ` <span class="muted">(${esc(n.label.reasonCodes.join(", "))})</span>` : ""),
+      esc(received(n, report)),
+      esc(n.stop ? STOP_TEXT[n.stop] : ""),
+    ]),
+    ...handoffs.map(({ from, h }) => [
+      h.dest ? `<span class="mono">${esc(h.dest.address)}</span>` : `<span class="muted">Not known yet</span>`,
+      String(from.hop + 1),
+      esc(handoffRoute(h)),
+      esc(`${formatAmount(h.amount, h.mint).replace(/\S+$/, symbol(h.mint, report))} sent from `) +
+        `<span class="mono">${esc(from.address)}</span>`,
+      esc(handoffStatus(h)) +
+        (h.resolvedBy ? ` <span class="muted">(via ${esc(h.resolvedBy)})</span>` : "") +
+        `<br><span class="muted">Solana tx</span> <span class="mono">${esc(h.srcSignature)}</span>` +
+        (h.dest?.txHash
+          ? `<br><span class="muted">${esc(h.dest.chain)} tx</span> <span class="mono">${esc(h.dest.txHash)}</span>`
+          : ""),
+    ]),
+  ],
   [1],
 )}`;
 
@@ -144,7 +187,7 @@ ${table(
       )}`
     : "";
 
-  const empty = !t.edges.length
+  const empty = !t.edges.length && !handoffs.length
     ? `<p class="note">No outgoing transfers found since ${esc(utc(t.since))}. If the drain happened earlier, rerun the trace with an earlier start date.</p>`
     : "";
 
@@ -152,7 +195,7 @@ ${table(
     title: "Stolen funds trace",
     subtitle: `Starting wallet <span class="mono">${esc(t.victim)}</span> · transfers since ${esc(utc(t.since))} · up to ${t.config.maxHops} hops`,
     url: pageUrl,
-    body: `${stats}${notes}${empty}${exchangeSection}${t.edges.length ? endpoints + timeline : ""}${tokenSection}
+    body: `${stats}${notes}${empty}${exchangeSection}${t.edges.length || handoffs.length ? endpoints + timeline : ""}${tokenSection}
 <p class="muted">Onchain analysis, not legal proof. Wallets are linked to the flow by transfers only. Swaps inside a
 wallet (${t.stats.swapsSeen}), marketplace activity (${t.stats.marketplaceSeen}) and ${t.stats.dustSkipped} dust transfers
 were not followed.</p>`,

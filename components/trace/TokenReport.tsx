@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Address } from "@/components/Address";
 import { solscanTx } from "@/lib/solana";
 import { formatAmount, tokenSymbol } from "@/lib/tokens";
-import type { PriceSourceName, TokenReport, TraceResult } from "@/lib/trace/types";
+import type { BridgeName, PriceSourceName, TokenReport, TraceResult } from "@/lib/trace/types";
+import { BRIDGE_NAME, bridgeLossTo } from "./labels";
 
 const usd = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n < 100 ? 2 : 0 });
@@ -43,6 +44,10 @@ export function useTokenReport(trace: TraceResult): TokenReportState {
     const outflows = trace.edges
       .filter((e) => e.from === trace.victim && e.kind !== "NFT")
       .map((e) => ({ signature: e.signature, to: e.to, mint: e.mint, amount: e.amount, timestamp: e.timestamp }));
+    // Funds the starting wallet sent straight into a bridge were taken too.
+    for (const h of trace.nodes.find((n) => n.isVictim)?.bridgeOut ?? []) {
+      outflows.push({ signature: h.srcSignature, to: bridgeLossTo(h), mint: h.mint, amount: h.amount, timestamp: h.timestamp });
+    }
     const mints = [...new Set(trace.edges.filter((e) => e.kind === "SPL").map((e) => e.mint))];
     return { outflows, mints };
   }, [trace]);
@@ -123,8 +128,14 @@ export function LossSection({ state }: { state: TokenReportState }) {
               {loss.items.map((x) => (
                 <li key={`${x.signature}:${x.to}:${x.mint}:${x.amount}`} className="flex flex-wrap items-center gap-x-3">
                   <span className="font-semibold">{formatAmount(x.amount, x.mint)}</span>
-                  <span className="text-muted">to</span>
-                  <Address address={x.to} />
+                  {x.to.startsWith("bridge:") ? (
+                    <span className="text-muted">into {BRIDGE_NAME[x.to.slice(7) as BridgeName] ?? "a bridge"}</span>
+                  ) : (
+                    <>
+                      <span className="text-muted">to</span>
+                      <Address address={x.to} />
+                    </>
+                  )}
                   <span>
                     {x.usdAtTheft != null ? usd(x.usdAtTheft) : "no price then"}
                     {x.atSource && <span className="text-muted"> ({SOURCE_NAME[x.atSource]})</span>}

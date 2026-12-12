@@ -1,4 +1,5 @@
 import "server-only";
+import type { TxInstruction } from "@/lib/bridges/detect";
 import { cacheGet, cacheSet } from "@/lib/cache";
 import { TRACE_CONFIG } from "@/lib/trace/config";
 
@@ -29,6 +30,8 @@ export type HeliusTx = {
     mint: string;
     tokenStandard?: string;
   }[];
+  /** Top-level instructions with their inner (CPI) instructions; used to spot bridge programs. */
+  instructions?: TxInstruction[];
 };
 
 const BASE = "https://api.helius.xyz/v0";

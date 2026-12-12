@@ -1,6 +1,10 @@
 import "server-only";
+import { bridgesInTx, netLoss, type BridgeExit } from "@/lib/bridges/detect";
+import { resolveHandoff, type BridgeCache } from "@/lib/bridges";
+import { cacheGet, cacheSet } from "@/lib/cache";
 import { DeadlineError, getTransactionsSince, type HeliusTx } from "@/lib/helius";
 import { lookupLabels, TERMINAL_LABELS } from "@/lib/labels";
+import { bridgeOfProgram } from "@/lib/programs";
 import { isStable, SOL_MINT } from "@/lib/tokens";
 import { TRACE_CONFIG } from "./config";
 import { applyRules } from "./rules";
@@ -21,24 +25,64 @@ function isNft(standard: string | undefined, amount: number): boolean {
   return (!standard || standard === "UnknownStandard") && amount === 1;
 }
 
-function isDust(o: Outflow): boolean {
-  if (o.kind === "NFT") return false;
-  if (o.mint === SOL_MINT) return o.amount * 1e9 < TRACE_CONFIG.dust.solLamports;
-  if (isStable(o.mint)) return o.amount < TRACE_CONFIG.dust.stableUnits;
-  return o.amount <= TRACE_CONFIG.dust.otherTokenUnits;
+function isDustAmount(mint: string, amount: number): boolean {
+  if (mint === SOL_MINT) return amount * 1e9 < TRACE_CONFIG.dust.solLamports;
+  if (isStable(mint)) return amount < TRACE_CONFIG.dust.stableUnits;
+  return amount <= TRACE_CONFIG.dust.otherTokenUnits;
 }
 
-/** Outgoing transfers from `wallet` at or after `after`. Swaps are skipped: value stays in the wallet. */
+function isDust(o: Outflow): boolean {
+  return o.kind !== "NFT" && isDustAmount(o.mint, o.amount);
+}
+
+const bridgeCache: BridgeCache = {
+  get: <T,>(key: string, ttlSeconds: number) => cacheGet<T>(key, ttlSeconds),
+  set: cacheSet,
+};
+
+/** Runs at most `n` jobs at once; a finished job hands its slot straight to the next waiting one. */
+function limiter(n: number) {
+  let active = 0;
+  const queue: (() => void)[] = [];
+  return async <T,>(fn: () => Promise<T>): Promise<T> => {
+    if (active < n) active++;
+    else await new Promise<void>((r) => queue.push(r));
+    try {
+      return await fn();
+    } finally {
+      const next = queue.shift();
+      if (next) next();
+      else active--;
+    }
+  };
+}
+
+/**
+ * Outgoing transfers from `wallet` at or after `after`. Swaps are skipped: value stays in the wallet.
+ * A transaction that calls a bridge program and costs the wallet funds is a bridge exit instead: the
+ * vault it paid into is not followed as a wallet.
+ */
 function extractOutflows(
   wallet: string,
   txs: HeliusTx[],
   after: number,
-): { outflows: Outflow[]; swaps: number; marketplace: HeliusTx[] } {
+): { outflows: Outflow[]; swaps: number; marketplace: HeliusTx[]; exits: BridgeExit[] } {
   const outflows: Outflow[] = [];
   const marketplace: HeliusTx[] = [];
+  const exits: BridgeExit[] = [];
   let swaps = 0;
   for (const tx of txs) {
     if (tx.transactionError || tx.timestamp < after) continue;
+    // Before the swap check: a bridge deposit is often a swap too (SOL -> USDC -> bridge in one transaction).
+    const via = bridgesInTx(tx, bridgeOfProgram);
+    if (via.length) {
+      const lost = netLoss(tx, wallet, isDustAmount);
+      if (lost) {
+        exits.push({ bridge: via[0], via, from: wallet, srcSignature: tx.signature, timestamp: tx.timestamp, ...lost });
+        continue;
+      }
+      // The wallet lost nothing (e.g. it received bridged funds): handle the transaction as usual.
+    }
     if (tx.type === "SWAP") {
       swaps++;
       continue;
@@ -75,7 +119,7 @@ function extractOutflows(
       });
     });
   }
-  return { outflows, swaps, marketplace };
+  return { outflows, swaps, marketplace, exits };
 }
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R>): Promise<R[]> {
@@ -110,6 +154,9 @@ export async function runTrace(victim: string, since?: number): Promise<TraceRes
   let fetchFailed = 0;
   let marketplaceSeen = 0;
   const marketplace: TraceResult["marketplace"] = [];
+  /** Bridge lookups start as soon as an exit is found and run alongside the Helius fetches. */
+  const bridgeJobs: Promise<void>[] = [];
+  const bridgeSlot = limiter(cfg.bridgeConcurrency);
 
   nodes.set(victim, { address: victim, hop: 0, isVictim: true, received: {} });
   let frontier = [victim];
@@ -173,7 +220,15 @@ export async function runTrace(victim: string, since?: number): Promise<TraceRes
         node.stop = "busy_wallet";
         continue;
       }
-      const { outflows, swaps, marketplace: market } = extractOutflows(addr, txs, firstInflow.get(addr)!);
+      const { outflows, swaps, marketplace: market, exits } = extractOutflows(addr, txs, firstInflow.get(addr)!);
+      for (const exit of exits) {
+        bridgeJobs.push(
+          bridgeSlot(async () => {
+            const handoff = await resolveHandoff(exit, Math.min(Date.now() + cfg.bridgeResolveMs, deadline), bridgeCache);
+            (node.bridgeOut ??= []).push(handoff);
+          }),
+        );
+      }
       swapsSeen += swaps;
       marketplaceSeen += market.length;
       if (node.isVictim) {
@@ -206,7 +261,7 @@ export async function runTrace(victim: string, since?: number): Promise<TraceRes
         const prev = firstInflow.get(o.to);
         if (prev === undefined || o.timestamp < prev) firstInflow.set(o.to, o.timestamp);
       }
-      if (!followed && !node.isVictim) node.stop = "no_outflows";
+      if (!followed && !node.isVictim) node.stop = exits.length ? "bridged" : "no_outflows";
     }
     frontier = [...next];
   }
@@ -220,6 +275,18 @@ export async function runTrace(victim: string, since?: number): Promise<TraceRes
     }
   }
 
+  // resolveHandoff never throws and is bounded by the trace deadline.
+  await Promise.all(bridgeJobs);
+  let bridgeExits = 0;
+  let bridgeResolved = 0;
+  for (const n of nodes.values()) {
+    n.bridgeOut?.sort((a, b) => a.timestamp - b.timestamp);
+    for (const h of n.bridgeOut ?? []) {
+      bridgeExits++;
+      if (h.status !== "unresolved") bridgeResolved++;
+    }
+  }
+
   edges.sort((a, b) => a.timestamp - b.timestamp);
   applyRules(nodes, edges);
   const allNodes = [...nodes.values()];
@@ -230,7 +297,7 @@ export async function runTrace(victim: string, since?: number): Promise<TraceRes
     nodes: allNodes,
     edges,
     endpoints: allNodes.filter((n) => !n.isVictim && n.stop),
-    stats: { walletsVisited, truncated, dustSkipped, swapsSeen, fetchFailed, marketplaceSeen },
+    stats: { walletsVisited, truncated, dustSkipped, swapsSeen, fetchFailed, marketplaceSeen, bridgeExits, bridgeResolved },
     marketplace: marketplace.sort((a, b) => a.timestamp - b.timestamp),
     config: { maxHops: cfg.maxHops, maxWallets: cfg.maxWallets },
   };

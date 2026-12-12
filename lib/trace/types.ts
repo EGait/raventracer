@@ -40,7 +40,29 @@ export type StopReason =
   | "no_outflows" // funds still sitting there (as far as we can see)
   | "busy_wallet" // so much activity it's probably a service; not followed
   | "wallet_cap" // trace hit maxWallets
-  | "fetch_failed"; // Helius kept erroring for this wallet
+  | "fetch_failed" // Helius kept erroring for this wallet
+  | "bridged"; // everything it sent went into a bridge, toward another chain
+
+export type BridgeName = "wormhole" | "debridge" | "mayan" | "cctp" | "allbridge" | "unknown";
+
+/**
+ * Funds leaving Solana through a bridge, and where the bridge says they landed.
+ * "confirmed" only when a bridge API returned the destination transaction.
+ */
+export type BridgeHandoff = {
+  bridge: BridgeName;
+  srcSignature: string;
+  /** What the sending wallet gave up in the bridge transaction (its largest net loss). */
+  mint: string;
+  amount: number;
+  timestamp: number;
+  status: "confirmed" | "pending" | "refunded" | "unresolved";
+  dest?: { chain: string; chainId?: number; address: string; txHash?: string; token?: string; amount?: number };
+  /** Which API answered, e.g. "Wormholescan". */
+  resolvedBy?: string;
+  /** Destination transaction on that chain's explorer. */
+  explorerUrl?: string;
+};
 
 export type TraceNode = {
   address: string;
@@ -51,6 +73,8 @@ export type TraceNode = {
   stop?: StopReason;
   /** total received from traced flow, per mint */
   received: Record<string, number>;
+  /** Bridge transactions this wallet sent funds into. */
+  bridgeOut?: BridgeHandoff[];
 };
 
 export type TraceResult = {
@@ -67,6 +91,9 @@ export type TraceResult = {
     swapsSeen: number;
     fetchFailed: number;
     marketplaceSeen: number;
+    /** Bridge transactions found, and how many a bridge API answered (not "unresolved"). */
+    bridgeExits: number;
+    bridgeResolved: number;
   };
   /** Victim's marketplace transactions (sales, listings, bids): shown, never traced. */
   marketplace: { signature: string; timestamp: number; type: string; source: string; description: string }[];

@@ -148,7 +148,7 @@ When a bridge confirms the funds arrived on Ethereum, the trace page follows the
 - **Only the token that arrived.** The bridge's destination transaction receipt says exactly which token (or ETH) was delivered and in which block; only that token is followed from then on. Scammers send look-alike tokens ("USḎC") from look-alike addresses to poison wallet histories; those never match and are never followed.
 - **Up to 3 hops and 20 addresses**, stopping at exchanges, smart contracts (DEXes, apps, other bridges) and busy addresses. ETH under 0.001 isn't followed.
 - **Exchange names** come from Blockscout's public name tags (its metadata service). An address tagged as an exchange hot wallet or deposit address stops the trace and is called out as the place to report; DEX routers, which are also tagged "exchange", are treated as apps. Shown as "(Blockscout tag)", not as a verdict.
-- **History** comes from Routescan's free, keyless Etherscan-compatible API; with an optional free `ETHERSCAN_API_KEY`, Etherscan is the fallback. Whether an address is a contract is read from the chain (`eth_getCode` on a public RPC).
+- **History** comes from Etherscan when a free `ETHERSCAN_API_KEY` is set (its limit is per key, so it isn't shared with other sites on the same server), with Routescan's free, keyless Etherscan-compatible API as the fallback, or as the only source without a key. Whether an address is a contract is read from the chain (`eth_getCode` on a public RPC).
 - Shown in the flow graph (the columns continue from the Ethereum destination node, exchanges in green), in a "Followed on Ethereum" section (each transfer with Etherscan links, and where each branch ended) and in the PDF and CSV.
 
 Not covered yet: other EVM chains (Base, Arbitrum and the rest need a free API key from a provider that covers them), swaps inside Ethereum (a DEX is treated as an end point), and funds bridged from Ethereum back to Solana. Base is not followed on purpose for now.
@@ -213,7 +213,7 @@ Apply the schema by running `supabase/migrations/0001_init.sql` in the Supabase 
 | `COINGECKO_PLAN` | Optional. `pro` or `demo` to skip auto-detection. |
 | `JUPITER_API_KEY` | Optional. A free Jupiter key raises the fallback price API's rate limit; it works without one. |
 | `LIFI_API_KEY` | Optional. Raises the rate limit of LI.FI's status API, the fallback for bridge lookups; it works without one. |
-| `ETHERSCAN_API_KEY` | Optional. A free Etherscan key, used as the fallback for Ethereum history after a bridge (Routescan, keyless, is tried first). |
+| `ETHERSCAN_API_KEY` | Optional. A free Etherscan key, used first for Ethereum history after a bridge; without it, Routescan (keyless) is used. |
 | `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public reads |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-side writes and the response cache |
 | `ADMIN_PASSWORD` | `/admin` (planned) |

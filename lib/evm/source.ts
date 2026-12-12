@@ -2,9 +2,10 @@ import { getJson, obj, str } from "../bridges/http.ts";
 import type { EvmToken, EvmTransfer } from "./types.ts";
 
 /**
- * Ethereum history in the Etherscan-compatible format. Routescan first (keyless: 2 requests/s,
- * 10,000/day per IP, https://docs.routescan.io/plans-and-limits/rate-limits), then Etherscan API V2 when
- * ETHERSCAN_API_KEY is set (free plan covers Ethereum). Blockscout's keyless lists returned errors in
+ * Ethereum history in the Etherscan-compatible format. Etherscan API V2 first when ETHERSCAN_API_KEY is set
+ * (free plan covers Ethereum; its limit is per key, so it isn't shared with other sites on the same server
+ * IP), then Routescan, keyless (2 requests/s, 10,000/day per IP,
+ * https://docs.routescan.io/plans-and-limits/rate-limits). Blockscout's keyless lists returned errors in
  * testing (Dec 2026), so it's used only for name tags (labels.ts).
  */
 const ROUTESCAN = "https://api.routescan.io/v2/network/mainnet/evm/1/etherscan/api";
@@ -30,9 +31,10 @@ async function query(
   const hit = await cache?.get<{ result: unknown; source: string }>(key, CACHE_TTL_S).catch(() => null);
   if (hit) return hit;
 
-  const sources = [{ name: "Routescan", url: `${ROUTESCAN}?${qs}`, gap: 600 }];
+  const sources: { name: string; url: string; gap: number }[] = [];
   const apiKey = process.env.ETHERSCAN_API_KEY;
   if (apiKey) sources.push({ name: "Etherscan", url: `${ETHERSCAN_V2}&${qs}&apikey=${apiKey}`, gap: 400 });
+  sources.push({ name: "Routescan", url: `${ROUTESCAN}?${qs}`, gap: 600 });
   for (const s of sources) {
     const r = await getJson(s.url, deadline, { minGapMs: s.gap });
     const b = r?.status === 200 ? obj(r.body) : undefined;

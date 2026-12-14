@@ -65,6 +65,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Link href="/report" className="hover:text-foreground">
                 Personal report (soon)
               </Link>
+              <Link href="/about" className="hover:text-foreground">
+                About
+              </Link>
               <Link href="/privacy" className="hover:text-foreground">
                 Privacy
               </Link>

@@ -8,14 +8,14 @@ export const maxDuration = 60;
 
 /**
  * The example traces on the home page (app/page.tsx), as wallet:since. Most visitors try these, so a finished
- * one is kept for a day instead of the usual 10 minutes: they open in seconds instead of ~30s on the free
+ * one is kept for a week instead of the usual 10 minutes: they open in seconds instead of ~30s on the free
  * Helius plan. Only a complete result is kept, so a run that hit the rate limit is simply tried again next time.
  */
 const EXAMPLES = new Set([
   "J3UHdzqU8q38SjDtFcprcrt9d8Fv8w2NxMbxkc8AAYLG:1777334400",
   "9dpS81HNtoVnQFQPwZwKTbC5FgSSGofujaqVMSMPjQGg:1796989571",
 ]);
-const EXAMPLE_TTL_SECONDS = 24 * 3600;
+const EXAMPLE_TTL_SECONDS = 7 * 24 * 3600;
 const complete = (t: TraceResult) => !t.stats.fetchFailed && !t.stats.truncated;
 
 /** GET /api/trace?wallet=<address>&since=<unix seconds | ISO date> */

@@ -1,4 +1,4 @@
-import type { EvmStop } from "@/lib/evm/types";
+import type { EvmStop, EvmTrace } from "@/lib/evm/types";
 import type { BridgeHandoff, BridgeName, StopReason, TraceNode, TraceResult } from "@/lib/trace/types";
 
 export const STOP_TEXT: Record<StopReason, string> = {
@@ -49,6 +49,29 @@ export function traceHandoffs(t: TraceResult): { from: TraceNode; h: BridgeHando
   return t.nodes
     .flatMap((from) => (from.bridgeOut ?? []).map((h) => ({ from, h })))
     .sort((a, b) => a.h.timestamp - b.h.timestamp);
+}
+
+/**
+ * The summary numbers for a trace, across chains, shared by the page and the PDF. Bridge exits count as
+ * transfers, and wallets and transfers followed on Ethereum count too; otherwise a trace that left Solana
+ * through a bridge straight away would read "0 transfers, 0 wallets".
+ */
+export function traceCounts(t: TraceResult, evm: EvmTrace[] = []): { transfers: number; wallets: number; endpoints: number } {
+  const handoffs = traceHandoffs(t);
+  const followed = new Set(evm.map((et) => et.sourceSignature));
+  const wallets = new Set<string>();
+  for (const n of t.nodes) if (!n.isVictim) wallets.add(n.address);
+  for (const { h } of handoffs) if (h.dest?.address) wallets.add(h.dest.address.toLowerCase());
+  for (const et of evm) for (const n of et.nodes) wallets.add(n.address.toLowerCase());
+  return {
+    transfers: t.edges.length + handoffs.length + evm.reduce((s, et) => s + et.edges.length, 0),
+    wallets: wallets.size,
+    // A bridge exit is an endpoint until it's followed on Ethereum; then where those funds stopped is.
+    endpoints:
+      t.endpoints.length +
+      handoffs.filter(({ h }) => !followed.has(h.srcSignature)).length +
+      evm.reduce((s, et) => s + et.endpoints.length, 0),
+  };
 }
 
 /**

@@ -12,7 +12,7 @@ import type { TraceNode, TraceResult } from "@/lib/trace/types";
 import { EvmSection, useEvmTraces } from "./EvmSection";
 import { FlowGraph } from "./FlowGraph";
 import { LossSection, TokenChecks, useTokenReport } from "./TokenReport";
-import { handoffRoute, handoffStatus, labelText, nodeTone, STOP_TEXT, traceHandoffs } from "./labels";
+import { handoffRoute, handoffStatus, labelText, nodeTone, STOP_TEXT, traceCounts, traceHandoffs } from "./labels";
 
 type State = { status: "loading" } | { status: "error"; message: string } | { status: "done"; trace: TraceResult };
 
@@ -78,6 +78,8 @@ function TraceBody({ trace }: { trace: TraceResult }) {
   const exchanges = trace.endpoints.filter((n) => n.label?.labelType === "exchange");
   const deposits = trace.nodes.filter((n) => n.hints?.some((h) => h.category === "exchange_deposit"));
   const handoffs = traceHandoffs(trace);
+  // Counts include bridge exits and Ethereum hops, and update when the Ethereum follow-up arrives.
+  const counts = traceCounts(trace, evm);
   /** Transfers and bridge exits, in time order. */
   const timeline: ({ t: number; e: TraceResult["edges"][number] } | { t: number; bridge: (typeof handoffs)[number] })[] = [
     ...trace.edges.map((e) => ({ t: e.timestamp, e })),
@@ -127,9 +129,9 @@ function TraceBody({ trace }: { trace: TraceResult }) {
 
       <section className="grid gap-3 text-sm sm:grid-cols-4">
         {[
-          ["Transfers traced", trace.edges.length],
-          ["Wallets reached", trace.nodes.length - 1],
-          ["Endpoints", trace.endpoints.length + handoffs.length],
+          ["Transfers traced", counts.transfers],
+          ["Wallets reached", counts.wallets],
+          ["Endpoints", counts.endpoints],
           ["Since", fmtTime(trace.since)],
         ].map(([k, v]) => (
           <div key={k} className="rounded-lg border border-border bg-surface p-3">

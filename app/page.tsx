@@ -69,7 +69,7 @@ function TraceFeature({ variant }: { variant: Variant }) {
       variant={variant}
       eyebrow="Drained or hacked?"
       title="Ravens never forget a face."
-      blurb="Paste a drained wallet. Raven Tracer follows the funds up to four hops, labels where they landed (exchange, bridge, mixer, known drainer), and shows you which exchange to report it to. Or trace any wallet to see a map of where its money went."
+      blurb="Follow a drained wallet's funds up to four hops and see which exchange to report to. Or map where any wallet's money went."
     >
       <TraceForm />
       <Examples>

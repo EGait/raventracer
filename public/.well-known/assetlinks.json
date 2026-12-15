@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.raventracer.app",
+      "sha256_cert_fingerprints": ["F0:FF:F6:FE:C9:44:48:A9:B7:45:92:F2:E5:CC:C3:12:95:88:9D:E7:22:20:2D:2B:61:D7:2D:C7:B9:0C:56:70"]
+    }
+  }
+]

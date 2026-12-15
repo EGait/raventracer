@@ -12,7 +12,7 @@ Ravens remember faces. Raven Tracer remembers where every coin went.
 
 Live: https://raventracer.com · Demo video: https://youtu.be/IEfU8_J396Q · Spec: [SPEC.md](SPEC.md)
 
-**Try it without a wallet of your own:** the home page has ready-made examples, or open them directly:
+**Try it without a wallet of your own:** click an example on the home page and it types the address into the form and runs it for you, or open them directly:
 
 - [A spending page](https://raventracer.com/money/8WRCJ3FnU2yrxDVhJ8T6a2UpDfCpUXwa6xUaXgDo2YfA?days=30): what the wallet is worth and where its money went, priced by CoinGecko.
 - [A trace on Solana](https://raventracer.com/trace/J3UHdzqU8q38SjDtFcprcrt9d8Fv8w2NxMbxkc8AAYLG?since=1777334400): funds followed four hops, valued with CoinGecko price history.
@@ -71,14 +71,16 @@ Raven Tracer started on 30 Nov 2026 as a stolen-funds tracer. Everything below w
 
 Code: `lib/coingecko.ts`, `lib/money/*`, `components/money/*`, `app/api/money/route.ts`, `app/money/[wallet]/page.tsx`; for the tracer additions, `lib/prices.ts`, `lib/tokenRisk.ts`, `lib/programs.ts`, `lib/trace/programs.json`, `lib/trace/rules.ts`, `app/api/trace/tokens/route.ts`, `components/trace/*`.
 
-### Since submission (8–12 Dec 2026)
+### Since submission (8–15 Dec 2026)
 
 The entry was submitted on 7 Dec. These changes came after it:
 
 - **Download PDF and CSV.** Spending and Trace results each have a "Download PDF" button (a clean, printable report you save as a PDF, ready to send to an exchange) and a "Download CSV" button (every row, for a spreadsheet). Both are built in the browser; nothing extra is sent to a server. Code: `lib/export/*`, `components/DownloadButtons.tsx`.
 - **New home page.** A short intro, then Spending and Trace as two equal cards side by side, with their address boxes lined up and clearly labelled. The header's Spending and Trace links open each tool on its own (`/?tab=money`, `/?tab=trace`).
+- **Tidier home cards and examples you can watch (15 Dec).** Both cards share one layout: intro, then the form (on Trace, the address and drain date side by side, the button under them, and the seed-phrase warning as one line), then a short list of examples, each with a copy icon. Clicking an example types its address (and date) into the form and presses the button, so a first-time visitor sees how to use it; Ctrl/Cmd-click still opens the result directly. Code: `components/TraceForm.tsx`, `components/MoneyForm.tsx`, `components/ExampleWallet.tsx`, `lib/exampleFill.ts`.
 - **No wallet connection at all.** The old "Connect wallet" button was removed; every tool works from a pasted address or `.sol` name.
 - **Privacy policy and terms** (`/privacy`, `/terms`), plus a footer with CoinGecko attribution.
+- **About page** at [/about](https://raventracer.com/about) (14 Dec): what Raven Tracer does and never does, where its data comes from, and how to get in touch.
 - **Cross-chain: where bridged funds landed.** When funds leave Solana through a bridge (Wormhole, deBridge, Mayan, Circle CCTP, Allbridge), the trace now shows which chain, address and transaction they arrived at, looked up from the bridge's own records. Funds that arrived on **Ethereum** are followed further there, up to 3 hops, to an exchange where possible. See [Bridges and cross-chain](#bridges-and-cross-chain).
 - **Personal report preview** at [/report](https://raventracer.com/report): a "coming soon" page describing the paid report (see [Coming next](#coming-next)). It takes no payments and collects no data.
 

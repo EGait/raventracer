@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage } from "@/components/LegalPage";
 
+// Matches components/Analytics.tsx: analytics only runs when a measurement ID is set.
+const analyticsOn = Boolean(process.env.NEXT_PUBLIC_GA_ID);
+
 export const metadata: Metadata = { title: "About" };
 
 export default function About() {
@@ -42,7 +45,11 @@ export default function About() {
       <ul>
         <li>Ask you to connect a wallet, sign anything, or share a seed phrase or private key.</li>
         <li>Charge to recover funds. Anyone who promises to get stolen crypto back for a fee is very likely a scam.</li>
-        <li>Track you. There are no accounts, cookies, ads or analytics.</li>
+        <li>
+          {analyticsOn
+            ? "Track your wallets. There are no accounts or ads. Google Analytics counts page visits but never sees a wallet address."
+            : "Track you. There are no accounts, cookies, ads or analytics."}
+        </li>
       </ul>
 
       <h2>Where the data comes from</h2>

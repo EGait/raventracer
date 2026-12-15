@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/LegalPage";
 
+// Matches components/Analytics.tsx: analytics only runs when a measurement ID is set.
+const analyticsOn = Boolean(process.env.NEXT_PUBLIC_GA_ID);
+
 export const metadata: Metadata = { title: "Privacy policy" };
 
 export default function Privacy() {
@@ -24,10 +27,20 @@ export default function Privacy() {
           device.
         </li>
       </ul>
-      <p>
-        We don&apos;t use cookies, analytics, ads or trackers, and we don&apos;t ask for your name, email, seed phrase or
-        private keys. Never type a seed phrase or private key into any website.
-      </p>
+      {analyticsOn ? (
+        <p>
+          We use Google Analytics to count visits and see which pages are used. It sets cookies in your browser and
+          shares your IP address and browser details with Google. It never sees wallet addresses: on trace and spending
+          pages we send only &quot;/trace&quot; or &quot;/money&quot;, never the address. We don&apos;t use ads, and we
+          don&apos;t ask for your name, email, seed phrase or private keys. Never type a seed phrase or private key into
+          any website.
+        </p>
+      ) : (
+        <p>
+          We don&apos;t use cookies, analytics, ads or trackers, and we don&apos;t ask for your name, email, seed phrase or
+          private keys. Never type a seed phrase or private key into any website.
+        </p>
+      )}
 
       <h2>Who else sees a lookup</h2>
       <p>To answer a lookup, our server sends the address (or the tokens it holds) to these services:</p>

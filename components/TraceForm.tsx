@@ -48,7 +48,7 @@ export function TraceForm() {
       <div className="grid items-end gap-3 @sm:grid-cols-[minmax(0,1fr)_9.5rem]">
         <div>
           <label htmlFor="wallet" className="mb-2 block text-sm font-semibold">
-            Drained wallet address
+            Wallet address
           </label>
           <input
           ref={input}
@@ -65,8 +65,8 @@ export function TraceForm() {
           />
         </div>
         <div>
-          <label htmlFor="since" className="mb-2 block text-sm font-semibold" title="Drain happened on or after this date">
-            Drain date <span className="font-normal text-muted">(optional)</span>
+          <label htmlFor="since" className="mb-2 block text-sm font-semibold" title="Trace transfers on or after this date">
+            Start date <span className="font-normal text-muted">(optional)</span>
           </label>
           <input
             id="since"

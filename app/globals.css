@@ -105,3 +105,21 @@ body {
 .rt-dest .react-flow__handle-right {
   display: none;
 }
+
+/* Trace form date box on iPhone Safari (see TraceForm): drop the native box sizing so it fits its
+   column, left-align the chosen date, and show the "Any date" hint only there. */
+.date-input {
+  -webkit-appearance: none;
+  appearance: none;
+}
+.date-input::-webkit-date-and-time-value {
+  text-align: left;
+}
+.date-hint {
+  display: none;
+}
+@supports (-webkit-touch-callout: none) {
+  .date-hint {
+    display: flex;
+  }
+}

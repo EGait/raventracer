@@ -68,13 +68,22 @@ export function TraceForm() {
           <label htmlFor="since" className="mb-2 block text-sm font-semibold" title="Trace transfers on or after this date">
             Start date <span className="font-normal text-muted">(optional)</span>
           </label>
-          <input
-            id="since"
-            type="date"
-            value={since}
-            onChange={(e) => setSince(e.target.value)}
-            className="w-full rounded-lg border-2 border-muted/40 bg-background px-3 py-3 text-base text-foreground outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
-          />
+          {/* iPhone Safari shows an empty date box as blank and gives it its own minimum width:
+              keep it inside the card and show a hint there (other browsers already show mm/dd/yyyy). */}
+          <div className="relative min-w-0">
+            <input
+              id="since"
+              type="date"
+              value={since}
+              onChange={(e) => setSince(e.target.value)}
+              className="date-input block h-[3.25rem] w-full min-w-0 rounded-lg border-2 border-muted/40 bg-background px-3 py-3 text-base text-foreground outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
+            />
+            {!since && (
+              <span aria-hidden className="date-hint pointer-events-none absolute inset-y-0 left-3.5 items-center text-base text-muted">
+                Any date
+              </span>
+            )}
+          </div>
         </div>
       </div>
       {error && <p className="mt-2 text-sm text-accent">{error}</p>}

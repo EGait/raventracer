@@ -82,6 +82,7 @@ The entry was submitted on 7 Dec. These changes came after it:
 - **Privacy policy and terms** (`/privacy`, `/terms`), plus a footer with CoinGecko attribution.
 - **About page** at [/about](https://raventracer.com/about) (14 Dec): what Raven Tracer does and never does, where its data comes from, and how to get in touch.
 - **Privacy-safe visit counts and security headers (15 Dec).** Optional Google Analytics (on only when `NEXT_PUBLIC_GA_ID` is set) that never sees a wallet address: every hit is checked in the browser before it's sent, and wallet pages are counted as `/trace/[wallet]` and `/money/[wallet]`. The privacy policy lists every cookie. Every page is also served with standard security headers (no framing, no MIME sniffing, origin-only referrers). Code: `components/Analytics.tsx`, `next.config.ts`.
+- **Faster examples and correct totals (15 Dec).** The example traces on the home page open in about a second: a finished, complete trace of an example wallet is kept for a week (incomplete ones are never kept). The trace summary's transfers, wallets and endpoints now count both chains, so a trace that crosses a bridge shows the Ethereum hops in its totals too. Code: `app/api/trace/route.ts`, `components/trace/labels.ts`.
 - **Cross-chain: where bridged funds landed.** When funds leave Solana through a bridge (Wormhole, deBridge, Mayan, Circle CCTP, Allbridge), the trace now shows which chain, address and transaction they arrived at, looked up from the bridge's own records. Funds that arrived on **Ethereum** are followed further there, up to 3 hops, to an exchange where possible. See [Bridges and cross-chain](#bridges-and-cross-chain).
 - **Personal report preview** at [/report](https://raventracer.com/report): a "coming soon" page describing the paid report (see [Coming next](#coming-next)). It takes no payments and collects no data.
 
@@ -240,6 +241,7 @@ Apply the schema by running `supabase/migrations/0001_init.sql` in the Supabase 
 | `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public reads |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-side writes and the response cache |
 | `ADMIN_PASSWORD` | `/admin` (planned) |
+| `NEXT_PUBLIC_GA_ID` | Optional. A Google Analytics 4 ID (`G-...`); leave empty to turn analytics off. Wallet addresses are never sent. |
 
 Without a CoinGecko key the money page still loads, but shows "Prices are unavailable".
 

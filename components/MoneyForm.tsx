@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FormNote } from "@/components/FormNote";
+import { useExampleFill } from "@/lib/exampleFill";
 import { toWalletAddress } from "@/lib/walletInput";
 
 export function MoneyForm() {
@@ -10,6 +11,22 @@ export function MoneyForm() {
   const [wallet, setWallet] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pressed, setPressed] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  // Clicking an example types it in here and presses the button, so visitors see how to use the form.
+  useExampleFill("money", {
+    input,
+    setAddress: (v) => {
+      setWallet(v);
+      setError(null);
+    },
+    setPressed,
+    go: (href) => {
+      setBusy(true);
+      router.push(href);
+    },
+  });
 
   const go = (addr: string) => router.push(`/money/${addr}`);
 
@@ -31,6 +48,7 @@ export function MoneyForm() {
         Your wallet address
       </label>
       <input
+        ref={input}
         id="money-wallet"
         value={wallet}
         onChange={(e) => {
@@ -47,7 +65,9 @@ export function MoneyForm() {
       <button
         type="submit"
         disabled={busy}
-        className="mt-3 w-full rounded-lg bg-accent px-6 py-3 font-semibold text-white hover:opacity-90 disabled:opacity-60"
+        className={`mt-3 w-full rounded-lg bg-accent px-6 py-3 font-semibold text-white transition hover:opacity-90 disabled:opacity-60 ${
+          pressed ? "scale-[0.98] opacity-90 ring-4 ring-accent/30" : ""
+        }`}
       >
         {busy ? "Looking up…" : "Show me"}
       </button>

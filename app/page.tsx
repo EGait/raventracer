@@ -53,6 +53,7 @@ function MoneyFeature({ variant }: { variant: Variant }) {
       <MoneyForm />
       <Examples>
         <ExampleWallet
+          target="money"
           address="8WRCJ3FnU2yrxDVhJ8T6a2UpDfCpUXwa6xUaXgDo2YfA"
           href="/money/8WRCJ3FnU2yrxDVhJ8T6a2UpDfCpUXwa6xUaXgDo2YfA?days=30"
           label="See its last 30 days"
@@ -73,12 +74,16 @@ function TraceFeature({ variant }: { variant: Variant }) {
       <TraceForm />
       <Examples>
         <ExampleWallet
+          target="trace"
+          date="2026-04-28"
           address="J3UHdzqU8q38SjDtFcprcrt9d8Fv8w2NxMbxkc8AAYLG"
           href="/trace/J3UHdzqU8q38SjDtFcprcrt9d8Fv8w2NxMbxkc8AAYLG?since=1777334400"
           label="Trace it from 28 Apr 2026"
         />
         <ExampleWallet
           tag="Bridged to Ethereum"
+          target="trace"
+          date="2026-12-11"
           address="9dpS81HNtoVnQFQPwZwKTbC5FgSSGofujaqVMSMPjQGg"
           href="/trace/9dpS81HNtoVnQFQPwZwKTbC5FgSSGofujaqVMSMPjQGg?since=1796989571"
           label="Trace it from 11 Dec 2026"

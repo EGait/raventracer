@@ -10,13 +10,13 @@ Ravens remember faces. Raven Tracer remembers where every coin went.
 
 **Every dollar figure on the site comes from the CoinGecko API:** live and historical prices, onchain (GeckoTerminal) prices and pool liquidity for long-tail Solana tokens, and token trust data. 8 endpoints, listed in [Powered by the CoinGecko API](#powered-by-the-coingecko-api).
 
-Live: https://raventracer.vercel.app · Demo video: https://youtu.be/IEfU8_J396Q · Spec: [SPEC.md](SPEC.md)
+Live: https://raventracer.com · Demo video: https://youtu.be/IEfU8_J396Q · Spec: [SPEC.md](SPEC.md)
 
 **Try it without a wallet of your own:** the home page has ready-made examples, or open them directly:
 
-- [A spending page](https://raventracer.vercel.app/money/8WRCJ3FnU2yrxDVhJ8T6a2UpDfCpUXwa6xUaXgDo2YfA?days=30): what the wallet is worth and where its money went, priced by CoinGecko.
-- [A trace on Solana](https://raventracer.vercel.app/trace/J3UHdzqU8q38SjDtFcprcrt9d8Fv8w2NxMbxkc8AAYLG?since=1777334400): funds followed four hops, valued with CoinGecko price history.
-- [A trace across a bridge](https://raventracer.vercel.app/trace/9dpS81HNtoVnQFQPwZwKTbC5FgSSGofujaqVMSMPjQGg?since=1796989571): 520 USDC sent through Allbridge to Ethereum, then followed two hops to a wallet tagged "Poloniex: Hot Wallet".
+- [A spending page](https://raventracer.com/money/8WRCJ3FnU2yrxDVhJ8T6a2UpDfCpUXwa6xUaXgDo2YfA?days=30): what the wallet is worth and where its money went, priced by CoinGecko.
+- [A trace on Solana](https://raventracer.com/trace/J3UHdzqU8q38SjDtFcprcrt9d8Fv8w2NxMbxkc8AAYLG?since=1777334400): funds followed four hops, valued with CoinGecko price history.
+- [A trace across a bridge](https://raventracer.com/trace/9dpS81HNtoVnQFQPwZwKTbC5FgSSGofujaqVMSMPjQGg?since=1796989571): 520 USDC sent through Allbridge to Ethereum, then followed two hops to a wallet tagged "Poloniex: Hot Wallet".
 
 Both forms also take `.sol` names.
 
@@ -80,7 +80,7 @@ The entry was submitted on 7 Dec. These changes came after it:
 - **No wallet connection at all.** The old "Connect wallet" button was removed; every tool works from a pasted address or `.sol` name.
 - **Privacy policy and terms** (`/privacy`, `/terms`), plus a footer with CoinGecko attribution.
 - **Cross-chain: where bridged funds landed.** When funds leave Solana through a bridge (Wormhole, deBridge, Mayan, Circle CCTP, Allbridge), the trace now shows which chain, address and transaction they arrived at, looked up from the bridge's own records. Funds that arrived on **Ethereum** are followed further there, up to 3 hops, to an exchange where possible. See [Bridges and cross-chain](#bridges-and-cross-chain).
-- **Personal report preview** at [/report](https://raventracer.vercel.app/report): a "coming soon" page describing the paid report (see [Coming next](#coming-next)). It takes no payments and collects no data.
+- **Personal report preview** at [/report](https://raventracer.com/report): a "coming soon" page describing the paid report (see [Coming next](#coming-next)). It takes no payments and collects no data.
 
 ## How the CoinGecko API is used
 
@@ -199,7 +199,7 @@ Reason codes: `DR01` funds direct from a confirmed victim · `DR02` within 2 hop
 ## Coming next
 
 - **Ask for a human review.** A free request form at the end of a trace, for when the automatic trace isn't enough. It will never ask for a fee, a seed phrase or a wallet signature.
-- **Personal scam report (paid).** A written report on a drained wallet: where the funds went, linked wallets, known scam labels and who to report it to. Paid in USDC on Solana (wallet or Solana Pay QR); the only thing you sign is the payment. Information only: it never promises to recover funds. The free trace stays free. Preview page: [/report](https://raventracer.vercel.app/report).
+- **Personal scam report (paid).** A written report on a drained wallet: where the funds went, linked wallets, known scam labels and who to report it to. Paid in USDC on Solana (wallet or Solana Pay QR); the only thing you sign is the payment. Information only: it never promises to recover funds. The free trace stays free. Preview page: [/report](https://raventracer.com/report).
 - **More exchange labels.** Exchange main wallets learned from their known deposit addresses, so deposit addresses that aren't in any published list can still be recognised.
 - **Follow funds on more chains.** Ethereum is done; next are Base, Arbitrum and other EVM chains, more bridges (Across, Relay), following swaps on Ethereum, and funds bridged back to Solana.
 - **Solana Seeker app.** Raven Tracer as an app for Solana Mobile's Seeker phone and dApp Store, after the move to its own domain.

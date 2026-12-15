@@ -1,6 +1,6 @@
 # Raven Tracer: Spec v1 (written as "Ravenmark Security")
 
-Domain: ravenmarksecurity.com
+Domain: raventracer.com (bought 2026-12-14; was planned as ravenmarksecurity.com)
 
 Name story: ravens remember faces and hold grudges against people who wrong them. Raven Tracer never forgets a drainer wallet.
 
@@ -19,7 +19,7 @@ Same flow as SolanaFeed, arccrcl and rhoodchain.
 - Helius for transaction history and webhooks
 - Discord webhooks for alerts (no bot in v1)
 - GitHub repo: EGait/raventracer (renamed from ravenmark on 2026-12-07)
-- Custom domain: ravenmarksecurity.com, connected in Vercel
+- Custom domain: raventracer.com (www redirects to it), connected in Vercel; raventracer.vercel.app still works
 - Vercel deploy from main, with preview deploys on PRs
 - GitHub Actions CI: typecheck, lint, build
 

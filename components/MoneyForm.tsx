@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { FormNote } from "@/components/FormNote";
 import { toWalletAddress } from "@/lib/walletInput";
 
 export function MoneyForm() {
@@ -25,28 +26,32 @@ export function MoneyForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="@container mt-6">
+    <form onSubmit={onSubmit} className="@container mt-8">
       <label htmlFor="money-wallet" className="mb-2 block text-sm font-semibold">
         Your wallet address
       </label>
-      <div className="flex flex-col gap-2 @md:flex-row">
-        <input
-          id="money-wallet"
-          value={wallet}
-          onChange={(e) => {
-            setWallet(e.target.value);
-            setError(null);
-          }}
-          placeholder="Wallet address or name.sol"
-          autoComplete="off"
-          spellCheck={false}
-          className="flex-1 rounded-lg border-2 border-muted/40 bg-background px-4 py-3 font-mono text-base outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/30"
-        />
-        <button type="submit" disabled={busy} className="rounded-lg bg-accent px-6 py-3 font-semibold text-white hover:opacity-90 disabled:opacity-60">
-          {busy ? "Looking up…" : "Show me"}
-        </button>
-      </div>
+      <input
+        id="money-wallet"
+        value={wallet}
+        onChange={(e) => {
+          setWallet(e.target.value);
+          setError(null);
+        }}
+        placeholder="Wallet address or name.sol"
+        autoComplete="off"
+        spellCheck={false}
+        className="w-full rounded-lg border-2 border-muted/40 bg-background px-4 py-3 font-mono text-base outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/30"
+      />
       {error && <p className="mt-2 text-sm text-accent">{error}</p>}
+      {/* Same shape as the trace form (button full width under the input, a note under it) so the two cards match. */}
+      <button
+        type="submit"
+        disabled={busy}
+        className="mt-3 w-full rounded-lg bg-accent px-6 py-3 font-semibold text-white hover:opacity-90 disabled:opacity-60"
+      >
+        {busy ? "Looking up…" : "Show me"}
+      </button>
+      <FormNote icon="shield">Read-only. No wallet connection, nothing to sign.</FormNote>
     </form>
   );
 }

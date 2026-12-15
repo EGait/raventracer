@@ -9,11 +9,14 @@ export function Address({
   chars = 4,
   className,
   href,
+  copyIcon = false,
 }: {
   address: string;
   chars?: number;
   className?: string;
   href?: string | null;
+  /** Show a small copy icon (a check once copied) in place of the "copy" text button. */
+  copyIcon?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   const link = href === undefined ? solscanAccount(address) : href;
@@ -35,9 +38,25 @@ export function Address({
           });
         }}
         className="rounded px-1 text-xs text-muted hover:text-foreground"
-        aria-label={`Copy ${address}`}
+        aria-label={copied ? "Copied" : `Copy ${address}`}
+        title={copyIcon ? (copied ? "Copied" : "Copy address") : undefined}
       >
-        {copied ? "copied" : "copy"}
+        {copyIcon ? (
+          <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+            {copied ? (
+              <path d="M3 8.5l3 3 7-7" strokeLinecap="round" strokeLinejoin="round" />
+            ) : (
+              <>
+                <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+                <path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2" />
+              </>
+            )}
+          </svg>
+        ) : copied ? (
+          "copied"
+        ) : (
+          "copy"
+        )}
       </button>
     </span>
   );

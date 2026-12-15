@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Privacy policy" };
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy policy" updated="8 December 2026">
+    <LegalPage title="Privacy policy" updated="15 December 2026">
       <p>
         Raven Tracer reads public Solana blockchain data. It has no accounts, never connects to your wallet, and never
         asks you to sign anything. This page explains what happens to what you type in.
@@ -39,6 +39,32 @@ export default function Privacy() {
         <p>
           We don&apos;t use cookies, analytics, ads or trackers, and we don&apos;t ask for your name, email, seed phrase or
           private keys. Never type a seed phrase or private key into any website.
+        </p>
+      )}
+
+      <h2 id="cookies">Cookies and your browser</h2>
+      {analyticsOn ? (
+        <>
+          <p>We don&apos;t use advertising or tracking cookies. Here is everything this site stores in your browser:</p>
+          <ul>
+            <li>
+              <strong>Google Analytics cookies</strong> (<code>_ga</code> and <code>_ga_…</code>, kept up to 2 years):
+              a random ID so Google can count returning visitors. They never contain a wallet address.
+            </li>
+            <li>
+              <strong>Your theme</strong> (light or dark), in local storage. It never leaves your device.
+            </li>
+          </ul>
+          <p>
+            To block these cookies, clear or block cookies for this site in your browser settings, or install Google&apos;s{" "}
+            <a href="https://tools.google.com/dlpage/gaoptout">Analytics opt-out add-on</a>. The site works the same
+            either way.
+          </p>
+        </>
+      ) : (
+        <p>
+          The only thing this site stores in your browser is your light/dark theme choice, in local storage. It sets no
+          cookies.
         </p>
       )}
 

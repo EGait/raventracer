@@ -81,6 +81,7 @@ The entry was submitted on 7 Dec. These changes came after it:
 - **No wallet connection at all.** The old "Connect wallet" button was removed; every tool works from a pasted address or `.sol` name.
 - **Privacy policy and terms** (`/privacy`, `/terms`), plus a footer with CoinGecko attribution.
 - **About page** at [/about](https://raventracer.com/about) (14 Dec): what Raven Tracer does and never does, where its data comes from, and how to get in touch.
+- **Privacy-safe visit counts and security headers (15 Dec).** Optional Google Analytics (on only when `NEXT_PUBLIC_GA_ID` is set) that never sees a wallet address: every hit is checked in the browser before it's sent, and wallet pages are counted as `/trace/[wallet]` and `/money/[wallet]`. The privacy policy lists every cookie. Every page is also served with standard security headers (no framing, no MIME sniffing, origin-only referrers). Code: `components/Analytics.tsx`, `next.config.ts`.
 - **Cross-chain: where bridged funds landed.** When funds leave Solana through a bridge (Wormhole, deBridge, Mayan, Circle CCTP, Allbridge), the trace now shows which chain, address and transaction they arrived at, looked up from the bridge's own records. Funds that arrived on **Ethereum** are followed further there, up to 3 hops, to an exchange where possible. See [Bridges and cross-chain](#bridges-and-cross-chain).
 - **Personal report preview** at [/report](https://raventracer.com/report): a "coming soon" page describing the paid report (see [Coming next](#coming-next)). It takes no payments and collects no data.
 

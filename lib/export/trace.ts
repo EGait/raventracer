@@ -1,4 +1,4 @@
-import { EVM_STOP_TEXT, STOP_TEXT, bridgeLossTo, handoffRoute, handoffStatus, labelText, traceHandoffs } from "@/components/trace/labels";
+import { EVM_STOP_TEXT, STOP_TEXT, bridgeLossTo, handoffRoute, handoffStatus, labelText, traceCounts, traceHandoffs } from "@/components/trace/labels";
 import { csvRows, esc, reportDocument, table, utc } from "@/lib/export/download";
 import { etherscanTx, type EvmNode, type EvmTrace } from "@/lib/evm/types";
 import { formatAmount, tokenSymbol } from "@/lib/tokens";
@@ -112,11 +112,12 @@ export function traceHtml(t: TraceResult, report: TokenReport | null, pageUrl: s
   const deposits = t.nodes.filter((n) => n.hints?.some((h) => h.category === "exchange_deposit"));
   const lossTotal = report?.loss;
   const handoffs = traceHandoffs(t);
+  const counts = traceCounts(t, evm);
 
-  const stats = `<div class="stats">
-  <div class="stat">Transfers traced<b>${t.edges.length}</b></div>
-  <div class="stat">Wallets reached<b>${Math.max(0, t.nodes.length - 1)}</b></div>
-  <div class="stat">Endpoints<b>${t.endpoints.length + handoffs.length}</b></div>
+  const stats =`<div class="stats">
+  <div class="stat">Transfers traced<b>${counts.transfers}</b></div>
+  <div class="stat">Wallets reached<b>${counts.wallets}</b></div>
+  <div class="stat">Endpoints<b>${counts.endpoints}</b></div>
   ${lossTotal && lossTotal.totalAtTheft > 0 ? `<div class="stat">Taken, value at the time<b>${esc(usd(lossTotal.totalAtTheft))}</b></div>` : ""}
 </div>`;
 

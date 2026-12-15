@@ -1,7 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { FormNote } from "@/components/FormNote";
+import { useExampleFill } from "@/lib/exampleFill";
 import { toWalletAddress } from "@/lib/walletInput";
 
 export function TraceForm() {
@@ -10,6 +12,23 @@ export function TraceForm() {
   const [since, setSince] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pressed, setPressed] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  // Clicking an example types it in here and presses the button, so visitors see how to use the form.
+  useExampleFill("trace", {
+    input,
+    setAddress: (v) => {
+      setWallet(v);
+      setError(null);
+    },
+    setDate: setSince,
+    setPressed,
+    go: (href) => {
+      setBusy(true);
+      router.push(href);
+    },
+  });
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -24,39 +43,51 @@ export function TraceForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="@container mt-6">
-      <label htmlFor="wallet" className="mb-2 block text-sm font-semibold">
-        Drained wallet address
-      </label>
-      <div className="flex flex-col gap-2 @md:flex-row">
-        <input
+    <form onSubmit={onSubmit} className="@container mt-8">
+      {/* Address wide, date narrow, side by side once the card is wide enough; stacked otherwise. */}
+      <div className="grid items-end gap-3 @sm:grid-cols-[minmax(0,1fr)_9.5rem]">
+        <div>
+          <label htmlFor="wallet" className="mb-2 block text-sm font-semibold">
+            Drained wallet address
+          </label>
+          <input
+          ref={input}
           id="wallet"
           value={wallet}
           onChange={(e) => {
             setWallet(e.target.value);
             setError(null);
           }}
-          placeholder="Drained wallet or name.sol"
+          placeholder="Wallet or name.sol"
           autoComplete="off"
           spellCheck={false}
-          className="flex-1 rounded-lg border-2 border-muted/40 bg-background px-4 py-3 font-mono text-base outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/30"
-        />
-        <button type="submit" disabled={busy} className="rounded-lg bg-accent px-6 py-3 font-semibold text-white hover:opacity-90 disabled:opacity-60">
-          {busy ? "Looking up…" : "Trace funds"}
-        </button>
+            className="w-full rounded-lg border-2 border-muted/40 bg-background px-4 py-3 font-mono text-base outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/30"
+          />
+        </div>
+        <div>
+          <label htmlFor="since" className="mb-2 block text-sm font-semibold" title="Drain happened on or after this date">
+            Drain date <span className="font-normal text-muted">(optional)</span>
+          </label>
+          <input
+            id="since"
+            type="date"
+            value={since}
+            onChange={(e) => setSince(e.target.value)}
+            className="w-full rounded-lg border-2 border-muted/40 bg-background px-3 py-3 text-base text-foreground outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
+          />
+        </div>
       </div>
       {error && <p className="mt-2 text-sm text-accent">{error}</p>}
-      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted">
-        <label htmlFor="since">Drain happened on or after (optional)</label>
-        <input
-          id="since"
-          type="date"
-          value={since}
-          onChange={(e) => setSince(e.target.value)}
-          className="rounded-md border border-border bg-surface px-2 py-1 text-foreground"
-        />
-      </div>
-      <p className="mt-2 text-xs text-muted">Public address only. Never paste a seed phrase or private key anywhere.</p>
+      <button
+        type="submit"
+        disabled={busy}
+        className={`mt-3 w-full rounded-lg bg-accent px-6 py-3 font-semibold text-white transition hover:opacity-90 disabled:opacity-60 ${
+          pressed ? "scale-[0.98] opacity-90 ring-4 ring-accent/30" : ""
+        }`}
+      >
+        {busy ? "Looking up…" : "Trace funds"}
+      </button>
+      <FormNote icon="lock">Public address only. Never paste a seed phrase or private key anywhere.</FormNote>
     </form>
   );
 }

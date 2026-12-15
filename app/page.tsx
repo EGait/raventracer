@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ExampleWallet } from "@/components/ExampleWallet";
+import { ExampleWallet, Examples } from "@/components/ExampleWallet";
 import { MoneyForm } from "@/components/MoneyForm";
 import { TraceForm } from "@/components/TraceForm";
 import { toHomeTab } from "@/lib/homeTabs";
@@ -32,12 +32,12 @@ function Feature({ variant, eyebrow, title, blurb, children }: {
       ) : (
         <h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">{title}</h1>
       )}
-      <p className={card ? "mt-2 text-muted" : "mt-4 text-lg text-muted"}>
+      <p className={card ? "mt-2 text-sm leading-relaxed text-muted" : "mt-4 text-lg text-muted"}>
         {blurb}
         {/* The home page intro already says this once for both cards. */}
         {!card && " Download the result as a PDF or CSV."}
       </p>
-      <div>{children}</div>
+      <div className="flex flex-col">{children}</div>
     </section>
   );
 }
@@ -51,11 +51,14 @@ function MoneyFeature({ variant }: { variant: Variant }) {
       blurb="See what your wallet is worth, what you spent the most on, and which tokens are junk you can't sell. In plain English."
     >
       <MoneyForm />
-      <ExampleWallet
-        address="8WRCJ3FnU2yrxDVhJ8T6a2UpDfCpUXwa6xUaXgDo2YfA"
-        href="/money/8WRCJ3FnU2yrxDVhJ8T6a2UpDfCpUXwa6xUaXgDo2YfA?days=30"
-        label="See its last 30 days"
-      />
+      <Examples>
+        <ExampleWallet
+          target="money"
+          address="8WRCJ3FnU2yrxDVhJ8T6a2UpDfCpUXwa6xUaXgDo2YfA"
+          href="/money/8WRCJ3FnU2yrxDVhJ8T6a2UpDfCpUXwa6xUaXgDo2YfA?days=30"
+          label="See its last 30 days"
+        />
+      </Examples>
     </Feature>
   );
 }
@@ -69,18 +72,23 @@ function TraceFeature({ variant }: { variant: Variant }) {
       blurb="Paste a drained wallet. Raven Tracer follows the funds up to four hops, labels where they landed (exchange, bridge, mixer, known drainer), and shows you which exchange to report it to."
     >
       <TraceForm />
-      <ExampleWallet
-        address="J3UHdzqU8q38SjDtFcprcrt9d8Fv8w2NxMbxkc8AAYLG"
-        href="/trace/J3UHdzqU8q38SjDtFcprcrt9d8Fv8w2NxMbxkc8AAYLG?since=1777334400"
-        label="Trace it from 28 Apr 2026"
-      />
-      <ExampleWallet
-        intro="Or one that bridged to Ethereum:"
-        className="mt-1"
-        address="9dpS81HNtoVnQFQPwZwKTbC5FgSSGofujaqVMSMPjQGg"
-        href="/trace/9dpS81HNtoVnQFQPwZwKTbC5FgSSGofujaqVMSMPjQGg?since=1796989571"
-        label="Trace it from 11 Dec 2026"
-      />
+      <Examples>
+        <ExampleWallet
+          target="trace"
+          date="2026-04-28"
+          address="J3UHdzqU8q38SjDtFcprcrt9d8Fv8w2NxMbxkc8AAYLG"
+          href="/trace/J3UHdzqU8q38SjDtFcprcrt9d8Fv8w2NxMbxkc8AAYLG?since=1777334400"
+          label="Trace it from 28 Apr 2026"
+        />
+        <ExampleWallet
+          tag="Bridged to Ethereum"
+          target="trace"
+          date="2026-12-11"
+          address="9dpS81HNtoVnQFQPwZwKTbC5FgSSGofujaqVMSMPjQGg"
+          href="/trace/9dpS81HNtoVnQFQPwZwKTbC5FgSSGofujaqVMSMPjQGg?since=1796989571"
+          label="Trace it from 11 Dec 2026"
+        />
+      </Examples>
     </Feature>
   );
 }

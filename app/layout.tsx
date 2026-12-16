@@ -5,6 +5,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { Analytics } from "@/components/Analytics";
 import { Logo } from "@/components/Logo";
 import { NavTabs } from "@/components/NavTabs";
+import { RegisterSW } from "@/components/RegisterSW";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import "./globals.css";
 
@@ -23,6 +24,7 @@ export const metadata: Metadata = {
   description,
   openGraph: { siteName: "Raven Tracer", title: "Raven Tracer", description, type: "website" },
   twitter: { card: "summary_large_image", title: "Raven Tracer", description, site: "@RavenTracerApp", creator: "@RavenTracerApp" },
+  icons: { apple: "/apple-touch-icon.png" },
 };
 
 // Runs before paint: saved choice, else system preference, else dark.
@@ -43,6 +45,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <Analytics />
         </Suspense>
+        <RegisterSW />
         <header className="border-b border-border">
           <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
             <Link href="/" aria-label="Raven Tracer home">

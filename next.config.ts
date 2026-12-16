@@ -18,6 +18,10 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
         ],
       },
+      // Always fetch the newest service worker, so fixes reach the installed app quickly.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
+      // Android reads this file to trust the Seeker app and open the site full-screen. Must be JSON, no redirect.
+      { source: "/.well-known/assetlinks.json", headers: [{ key: "Content-Type", value: "application/json" }] },
     ];
   },
   partialPrefetching: true,

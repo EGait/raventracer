@@ -1,9 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ExampleWallet, Examples } from "@/components/ExampleWallet";
 import { MoneyForm } from "@/components/MoneyForm";
 import { TraceForm } from "@/components/TraceForm";
 import { toHomeTab } from "@/lib/homeTabs";
+import { pageMetadata } from "@/lib/seo";
+
+// ?tab=money and ?tab=trace show parts of this page, so they all point search engines at "/".
+export const metadata: Metadata = pageMetadata("/");
 
 type Variant = "page" | "card";
 

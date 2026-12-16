@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata("/report", {
   title: "Personal scam report (coming soon)",
   description:
     "A written report on a drained wallet: where the funds went, linked wallets, known scam labels and who to report it to. Information only; we do not recover funds.",
-};
+});
 
 /**
  * Preview of the paid personal report. Nothing here takes payment or collects data yet:

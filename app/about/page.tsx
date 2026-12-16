@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage } from "@/components/LegalPage";
+import { pageMetadata } from "@/lib/seo";
 
 // Matches components/Analytics.tsx: analytics only runs when a measurement ID is set.
 const analyticsOn = Boolean(process.env.NEXT_PUBLIC_GA_ID);
 
-export const metadata: Metadata = { title: "About" };
+export const metadata: Metadata = pageMetadata("/about", {
+  title: "About",
+  description:
+    "Raven Tracer is a free tool that shows where Solana money goes: what a wallet is worth, what it spends on, and where stolen funds ended up, including across bridges to Ethereum.",
+});
 
 export default function About() {
   return (

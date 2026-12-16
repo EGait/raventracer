@@ -7,19 +7,16 @@ import { Logo } from "@/components/Logo";
 import { NavTabs } from "@/components/NavTabs";
 import { RegisterSW } from "@/components/RegisterSW";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { SITE_DESCRIPTION, SITE_URL } from "@/lib/seo";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
-const description =
-  "See where your Solana money goes: what your wallet is worth, what you spend the most on, and where stolen funds ended up.";
-
-// Every Vercel build (production and previews) uses the real domain for link previews; local dev uses localhost.
-const siteUrl = process.env.VERCEL ? "https://raventracer.com" : "http://localhost:3000";
+const description = SITE_DESCRIPTION;
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   title: { default: "Raven Tracer: see where your Solana money goes", template: "%s · Raven Tracer" },
   description,
   openGraph: { siteName: "Raven Tracer", title: "Raven Tracer", description, type: "website" },

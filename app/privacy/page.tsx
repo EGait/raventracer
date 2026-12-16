@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/LegalPage";
+import { pageMetadata } from "@/lib/seo";
 
 // Matches components/Analytics.tsx: analytics only runs when a measurement ID is set.
 const analyticsOn = Boolean(process.env.NEXT_PUBLIC_GA_ID);
 
-export const metadata: Metadata = { title: "Privacy policy" };
+export const metadata: Metadata = pageMetadata("/privacy", { title: "Privacy policy" });
 
 export default function Privacy() {
   return (

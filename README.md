@@ -10,7 +10,7 @@ Ravens remember faces. Raven Tracer remembers where every coin went.
 
 **Every dollar figure on the site comes from the CoinGecko API:** live and historical prices, onchain (GeckoTerminal) prices and pool liquidity for long-tail Solana tokens, and token trust data. 8 endpoints, listed in [Powered by the CoinGecko API](#powered-by-the-coingecko-api).
 
-Live: https://raventracer.com · Demo video: https://youtu.be/IEfU8_J396Q · Spec: [SPEC.md](SPEC.md)
+Live: https://raventracer.com · Android app: live on the Solana Seeker dApp Store · Demo video: https://youtu.be/IEfU8_J396Q · Spec: [SPEC.md](SPEC.md)
 
 **Try it without a wallet of your own:** click an example on the home page and it types the address into the form and runs it for you, or open them directly:
 
@@ -206,7 +206,6 @@ Reason codes: `DR01` funds direct from a confirmed victim · `DR02` within 2 hop
 - **Personal scam report (paid).** A written report on a drained wallet: where the funds went, linked wallets, known scam labels and who to report it to. Paid in USDC on Solana (wallet or Solana Pay QR); the only thing you sign is the payment. Information only: it never promises to recover funds. The free trace stays free. Preview page: [/report](https://raventracer.com/report).
 - **More exchange labels.** Exchange main wallets learned from their known deposit addresses, so deposit addresses that aren't in any published list can still be recognised.
 - **Follow funds on more chains.** Ethereum is done; next are Base, Arbitrum and other EVM chains, more bridges (Across, Relay), following swaps on Ethereum, and funds bridged back to Solana.
-- **Solana Seeker app.** Raven Tracer as an app for Solana Mobile's Seeker phone and dApp Store, after the move to its own domain.
 - **Fresh-wallet check.** Flag wallets created minutes before they received stolen funds, and wallets that share a funder.
 
 ## Contact

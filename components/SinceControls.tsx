@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { track } from "@/lib/analytics";
 
 function daysAgoIso(days: number) {
   return new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10);
@@ -11,7 +12,10 @@ function daysAgoIso(days: number) {
 export function SinceControls({ wallet }: { wallet: string }) {
   const router = useRouter();
   const [date, setDate] = useState("");
-  const go = (since: string) => router.push(`/trace/${wallet}?since=${since}`);
+  const go = (since: string) => {
+    track("trace_start", { source: "date_shortcut", has_date: true });
+    router.push(`/trace/${wallet}?since=${since}`);
+  };
 
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">

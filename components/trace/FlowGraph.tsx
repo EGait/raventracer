@@ -16,6 +16,7 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Address } from "@/components/Address";
+import { track } from "@/lib/analytics";
 import { addressUrl } from "@/lib/bridges/chains";
 import { etherscanAddress, type EvmNode, type EvmTrace } from "@/lib/evm/types";
 import { shortAddress, solscanAccount, solscanTx } from "@/lib/solana";
@@ -689,7 +690,10 @@ function Graph({ trace, evm, expanded }: { trace: TraceResult; evm: EvmTrace[]; 
                   Open in Solscan ↗
                 </a>
                 {!sel.isVictim && selSince && Number.isFinite(selSince) && (
-                  <Link href={`/trace/${sel.address}?since=${selSince}`} className="text-accent hover:underline">
+                  <Link
+                    href={`/trace/${sel.address}?since=${selSince}`}
+                    onClick={() => track("trace_start", { source: "graph", has_date: true })}
+                    className="text-accent hover:underline">
                     Trace from this wallet →
                   </Link>
                 )}

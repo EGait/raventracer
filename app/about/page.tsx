@@ -52,7 +52,7 @@ export default function About() {
         <li>Charge to recover funds. Anyone who promises to get stolen crypto back for a fee is very likely a scam.</li>
         <li>
           {analyticsOn
-            ? "Track your wallets. There are no accounts or ads. Google Analytics counts page visits but never sees a wallet address."
+            ? "Track your wallets. There are no accounts or ads. Google Analytics counts page visits and feature use but never sees a wallet address."
             : "Track you. There are no accounts, cookies, ads or analytics."}
         </li>
       </ul>

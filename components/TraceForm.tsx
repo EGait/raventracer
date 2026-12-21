@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { FormNote } from "@/components/FormNote";
+import { inputKind, track } from "@/lib/analytics";
 import { useExampleFill } from "@/lib/exampleFill";
 import { toWalletAddress } from "@/lib/walletInput";
 
@@ -25,6 +26,7 @@ export function TraceForm() {
     setDate: setSince,
     setPressed,
     go: (href) => {
+      track("trace_start", { source: "example", input: "address", has_date: href.includes("since=") });
       setBusy(true);
       router.push(href);
     },
@@ -36,9 +38,11 @@ export function TraceForm() {
     const r = await toWalletAddress(wallet);
     setBusy(false);
     if ("error" in r) {
+      track("lookup_error", { form: "trace", reason: inputKind(wallet) === "sol_name" ? "name_not_found" : "invalid" });
       setError(r.error);
       return;
     }
+    track("trace_start", { source: "form", input: inputKind(wallet), has_date: Boolean(since) });
     router.push(`/trace/${r.address}${since ? `?since=${since}` : ""}`);
   }
 

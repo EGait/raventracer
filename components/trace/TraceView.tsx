@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Address } from "@/components/Address";
 import { DownloadButtons } from "@/components/DownloadButtons";
+import { track } from "@/lib/analytics";
 import { SinceControls } from "@/components/SinceControls";
 import { addressUrl } from "@/lib/bridges/chains";
 import { traceCsv, traceHtml } from "@/lib/export/trace";
@@ -33,6 +34,7 @@ export function TraceView({ wallet, since }: { wallet: string; since?: string })
     const ctrl = new AbortController();
     const qs = new URLSearchParams({ wallet });
     if (since) qs.set("since", since);
+    const started = Date.now();
     fetch(`/api/trace?${qs}`, { signal: ctrl.signal })
       .then(async (r) => {
         // The platform can answer with a plain-text error page (e.g. a timeout), so don't assume JSON.
@@ -41,14 +43,27 @@ export function TraceView({ wallet, since }: { wallet: string; since?: string })
         try {
           body = JSON.parse(text);
         } catch {
+          const timedOut = r.status === 504 || /timeout/i.test(text);
+          track("trace_failed", { reason: timedOut ? "timeout" : "server" });
           throw new Error(
-            r.status === 504 || /timeout/i.test(text)
+            timedOut
               ? "The trace took too long. Try a later start date, or run it again: finished lookups are cached."
               : "The server hit an error running this trace. Try again in a minute.",
           );
         }
-        if (!r.ok) throw new Error(body.error ?? "Trace failed.");
-        setState({ status: "done", trace: body as TraceResult });
+        if (!r.ok) {
+          track("trace_failed", { reason: r.status >= 500 ? "server" : "rejected" });
+          throw new Error(body.error ?? "Trace failed.");
+        }
+        const trace = body as TraceResult;
+        // Counts and timing only: nothing about which wallets were found.
+        track("trace_complete", {
+          ...traceCounts(trace),
+          bridges: traceHandoffs(trace).length,
+          exchanges: trace.endpoints.filter((n) => n.label?.labelType === "exchange").length,
+          seconds: Math.round((Date.now() - started) / 1000),
+        });
+        setState({ status: "done", trace });
       })
       .catch((e: Error) => {
         if (e.name !== "AbortError") setState({ status: "error", message: e.message });
@@ -88,6 +103,7 @@ function TraceBody({ trace }: { trace: TraceResult }) {
   const report = tokenState.status === "done" ? tokenState.report : null;
   const download = (
     <DownloadButtons
+      report="trace"
       filename={`raventracer-trace-${trace.victim.slice(0, 6)}-${new Date(trace.since * 1000).toISOString().slice(0, 10)}`}
       csv={() => traceCsv(trace, report, evm)}
       html={() => traceHtml(trace, report, window.location.href, evm)}

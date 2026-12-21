@@ -30,9 +30,11 @@ export default function Privacy() {
       </ul>
       {analyticsOn ? (
         <p>
-          We use Google Analytics to count visits and see which pages are used. It sets cookies in your browser and
+          We use Google Analytics to count visits and see which pages and features are used (for example, how many
+          traces are run or reports downloaded, and how long traces take). It sets cookies in your browser and
           shares your IP address and browser details with Google. It never sees wallet addresses: on trace and spending
-          pages we send only &quot;/trace&quot; or &quot;/money&quot;, never the address. We don&apos;t use ads, and we
+          pages we send only &quot;/trace&quot; or &quot;/money&quot;, never the address, and feature counts never
+          include an address, a .sol name or anything you typed. We don&apos;t use ads, and we
           don&apos;t ask for your name, email, seed phrase or private keys. Never type a seed phrase or private key into
           any website.
         </p>

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { FormNote } from "@/components/FormNote";
+import { inputKind, track } from "@/lib/analytics";
 import { useExampleFill } from "@/lib/exampleFill";
 import { toWalletAddress } from "@/lib/walletInput";
 
@@ -23,6 +24,7 @@ export function MoneyForm() {
     },
     setPressed,
     go: (href) => {
+      track("spending_start", { source: "example", input: "address" });
       setBusy(true);
       router.push(href);
     },
@@ -36,9 +38,11 @@ export function MoneyForm() {
     const r = await toWalletAddress(wallet);
     setBusy(false);
     if ("error" in r) {
+      track("lookup_error", { form: "spending", reason: inputKind(wallet) === "sol_name" ? "name_not_found" : "invalid" });
       setError(r.error);
       return;
     }
+    track("spending_start", { source: "form", input: inputKind(wallet) });
     go(r.address);
   }
 

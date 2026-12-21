@@ -3,31 +3,9 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
+import { GA_ID, gtag } from "@/lib/analytics";
 
-// Google Analytics 4. Off unless NEXT_PUBLIC_GA_ID (a "G-..." measurement ID) is set at build time.
-const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
-
-declare global {
-  interface Window {
-    dataLayer?: unknown[];
-    gtag?: (...args: unknown[]) => void;
-  }
-}
-
-// Set up the gtag queue on first use. Calls made before gtag.js loads wait in dataLayer, so the first view isn't lost.
-function gtag(...args: unknown[]) {
-  if (!window.gtag) {
-    window.dataLayer = window.dataLayer || [];
-    window.gtag = function () {
-      // gtag.js expects the arguments object itself, not an array.
-      // eslint-disable-next-line prefer-rest-params
-      window.dataLayer!.push(arguments);
-    };
-    window.gtag("js", new Date());
-    window.gtag("config", GA_ID, { send_page_view: false });
-  }
-  window.gtag(...args);
-}
+// Custom events (trace_start, report_download, ...) are sent with track() from lib/analytics.ts.
 
 /**
  * Wallet addresses are in the URL and the tab title of /trace and /money pages. Those must never reach Google,

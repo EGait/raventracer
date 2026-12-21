@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Address } from "@/components/Address";
+import { track } from "@/lib/analytics";
 import { type ExampleTarget, playExample } from "@/lib/exampleFill";
 
 /**
@@ -50,6 +51,7 @@ export function ExampleWallet({
       <Link
         href={href}
         onClick={(e) => {
+          track("example_click", { target: target === "money" ? "spending" : "trace" });
           if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
           if (playExample({ target, address, date, href })) e.preventDefault();
         }}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Address } from "@/components/Address";
 import { DownloadButtons } from "@/components/DownloadButtons";
+import { track } from "@/lib/analytics";
 import { moneyCsv, moneyHtml } from "@/lib/export/money";
 import { solscanTx } from "@/lib/solana";
 import type { CategoryId, Holding, MoneyResult } from "@/lib/money/types";
@@ -44,6 +45,7 @@ export function MoneyView({ wallet, days }: { wallet: string; days: number }) {
           <Link
             key={p}
             href={`/money/${wallet}?days=${p}`}
+            onClick={() => p !== days && track("spending_period", { days: p })}
             className={`rounded-md border px-3 py-1.5 ${p === days ? "border-accent text-foreground" : "border-border text-muted hover:text-foreground"}`}
           >
             Last {p} days
@@ -76,6 +78,7 @@ function Report({ data }: { data: MoneyResult }) {
     <div className="mt-8 space-y-10">
       <div className="mb-4 flex justify-end">
         <DownloadButtons
+          report="spending"
           filename={`raventracer-spending-${data.wallet.slice(0, 6)}-${data.days}d`}
           csv={() => moneyCsv(data)}
           html={() => moneyHtml(data, window.location.href)}
